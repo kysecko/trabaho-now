@@ -5,7 +5,7 @@ import RoleRoute from "../guards/RoleRoute";
 // Import Client Pages
 import ClientDashboard from "../../pages/client/ClientDashboard";
 import FindJobseekers from "../../pages/client/FindJobseekers";
-import RequestBookings from "../../pages/client/RequestBookings";
+import HiringRequests from "../../pages/client/HiringRequests";
 import ClientTransactions from "../../pages/client/ClientTransactions";
 import ClientReviews from "../../pages/client/ClientReviews";
 import ClientSettings from "../../pages/client/ClientSettings";
@@ -20,7 +20,7 @@ export default function ClientRoutes() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<ClientDashboard />} />
         <Route path="search" element={<FindJobseekers />} />
-        <Route path="bookings" element={<RequestBookings />} />
+        <Route path="bookings" element={<HiringRequests />} />
         <Route path="transactions" element={<ClientTransactions />} />
         <Route path="reviews" element={<ClientReviews />} />
         <Route path="notifications" element={<ClientNotifications />} />

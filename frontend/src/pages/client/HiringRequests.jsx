@@ -219,7 +219,7 @@ export default function RequestBookings() {
     <main className="w-full space-y-8 pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">My Request &amp; Booking</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Hiring&amp; Requests</h1>
           <p className="text-sm text-gray-500 mt-1">Track your requests and manage your hired workers.</p>
         </div>
         <button
