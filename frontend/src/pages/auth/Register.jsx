@@ -55,7 +55,7 @@ export default function Register() {
         response?.data?.user?.email ??
         form.email;
 
-      // Do NOT log in here. The user must verify their email, then log in.
+      // Walang login dito. Ang users must verify their email, then log in.
       navigate("/verify-email", { replace: true, state: { email } });
     } catch (err) {
       console.error("Registration Error:", err);
@@ -92,6 +92,7 @@ export default function Register() {
           label="Full name"
           name="name"
           value={form.name}
+          placeholder={"Enter your full name"}
           onChange={update}
           error={first("name")}
           required

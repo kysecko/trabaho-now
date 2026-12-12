@@ -77,7 +77,7 @@ export default function ClientDashboard() {
 
   return (
     <>
-      <WelcomeModal />
+      {/* <WelcomeModal /> */}
 
       <VerifyRequiredModal
         open={showVerifyModal}

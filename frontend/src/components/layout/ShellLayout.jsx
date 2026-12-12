@@ -13,8 +13,8 @@ import {
   XMarkIcon,
   EllipsisHorizontalIcon,
   ExclamationTriangleIcon,
+  BellIcon,
 } from "@heroicons/react/24/outline";
-
 import ProfileMenu from "../ui/ProfileMenu";
 
 export default function ShellLayout({ title, links, profileLink }) {
@@ -148,17 +148,6 @@ export default function ShellLayout({ title, links, profileLink }) {
           {links.map((link) => renderLink(link))}
         </nav>
 
-        <div className="space-y-5 border-t border-[#2b2b40] p-5">
-          {renderUserProfile()}
-          <button
-            type="button"
-            onClick={() => setIsLogoutModalOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2b2b40] px-4 py-3 text-sm font-medium text-gray-300 transition-colors hover:bg-[#3b3b55] hover:text-white"
-          >
-            <ArrowRightOnRectangleIcon className="h-5 w-5" />
-            Log out
-          </button>
-        </div>
       </aside>
 
       {/* MAIN APPLICATION */}
@@ -175,15 +164,39 @@ export default function ShellLayout({ title, links, profileLink }) {
           </div>
 
           {/* Right side actions */}
-          <ProfileMenu
-            user={user}
-            onLogout={() => setIsLogoutModalOpen(true)}
-            items={
-              profileLink
-                ? [{ label: "My profile", to: profileLink }]
-                : []
-            }
-          />
+          <div className="flex items-center gap-3">
+
+            {/* NOTIFICATIONS */}
+            <button
+              type="button"
+              onClick={() => navigate("/jobseeker/notifications")}
+              aria-label="View notifications"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#ff4d00] cursor-pointer"
+            >
+              <BellIcon className="h-6 w-6" />
+
+              {user?.unreadNotifications > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff4d00] px-1 text-[9px] font-bold text-white">
+                  {user.unreadNotifications > 9
+                    ? "9+"
+                    : user.unreadNotifications}
+                </span>
+              )}
+            </button>
+
+            {/* PROFILE MENU */}
+            <ProfileMenu
+              user={user}
+              onLogout={() => setIsLogoutModalOpen(true)}
+              items={[
+                ...(profileLink
+                  ? [{ label: "My profile", to: profileLink }]
+                  : []),
+                { label: "Settings", to: "/jobseeker/settings" },
+              ]}
+            />
+
+          </div>
         </header>
 
         {/* PAGE CONTENT */}

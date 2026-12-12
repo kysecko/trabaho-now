@@ -6,8 +6,6 @@ import {
   CalendarIcon, 
   BanknotesIcon,
   StarIcon, 
-  BellIcon, 
-  Cog6ToothIcon, 
   QuestionMarkCircleIcon 
 } from "@heroicons/react/24/outline";
 import { 
@@ -17,11 +15,9 @@ import {
   CalendarIcon as CalendarSolid, 
   BanknotesIcon as BanknotesSolid,
   StarIcon as StarSolid, 
-  BellIcon as BellSolid, 
-  Cog6ToothIcon as Cog6ToothSolid, 
   QuestionMarkCircleIcon as QuestionMarkCircleSolid 
 } from "@heroicons/react/24/solid";
-
+  
 export default function JobseekerLayout() {
   const jobseekerLinks = [
     { to: "/jobseeker/dashboard", label: "Dashboard", icon: Squares2X2Icon, activeIcon: Squares2X2Solid, end: true },
@@ -30,8 +26,6 @@ export default function JobseekerLayout() {
     {to: "/jobseeker/transactions", label: "Transactions", icon: BanknotesIcon, activeIcon: BanknotesSolid },
     { to: "/jobseeker/calendar", label: "Calendar", icon: CalendarIcon, activeIcon: CalendarSolid },
     { to: "/jobseeker/reviews", label: "Reviews", icon: StarIcon, activeIcon: StarSolid },
-    { to: "/jobseeker/notifications", label: "Notifications", icon: BellIcon, activeIcon: BellSolid },
-    { to: "/jobseeker/settings", label: "System Settings", icon: Cog6ToothIcon, activeIcon: Cog6ToothSolid },
     { to: "/jobseeker/help", label: "Help & Support", icon: QuestionMarkCircleIcon, activeIcon: QuestionMarkCircleSolid },
   ];
 
