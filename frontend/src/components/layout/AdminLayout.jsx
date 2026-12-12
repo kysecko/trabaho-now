@@ -14,7 +14,8 @@ import {
   CalendarDaysIcon,
   ArrowRightOnRectangleIcon,
   Cog6ToothIcon,
-  ExclamationTriangleIcon, // Added for the modal
+  ExclamationTriangleIcon,
+  XCircleIcon
 } from "@heroicons/react/24/outline";
 
 // Solid Icons 
@@ -27,6 +28,7 @@ import {
   WrenchScrewdriverIcon as WrenchScrewdriverSolid,
   ChartBarIcon as ChartBarSolid,
   Cog6ToothIcon as Cog6ToothSolid,
+  XCircleIcon as XCircleSolid,
 } from "@heroicons/react/24/solid";
 
 export default function AdminLayout() {
@@ -45,11 +47,11 @@ export default function AdminLayout() {
     { to: "/admin", label: "Dashboard", icon: Squares2X2Icon, activeIcon: Squares2X2Solid, end: true },
     { to: "/admin/manage-users", label: "User Management", icon: UsersIcon, activeIcon: UsersSolid },
     { to: "/admin/verification", label: "Verification Queue", icon: ShieldCheckIcon, activeIcon: ShieldCheckSolid },
+    { to: "/admin/cancellations", label: "Cancellations", icon: XCircleIcon, activeIcon: XCircleSolid }, // NEW
     { to: "/admin/transactions", label: "Transaction Logs", icon: DocumentTextIcon, activeIcon: DocumentTextSolid },
-    { to: "/admin/credits", label: "Credit Management", icon: CreditCardIcon, activeIcon: CreditCardSolid },
     { to: "/admin/services", label: "Service Listings", icon: WrenchScrewdriverIcon, activeIcon: WrenchScrewdriverSolid },
     { to: "/admin/reports", label: "Reports", icon: ChartBarIcon, activeIcon: ChartBarSolid },
-    { to: "/admin/settings", label: "System Settings", icon: Cog6ToothIcon, activeIcon: Cog6ToothSolid },
+    { to: "/admin/settings", label: "Profile Settings", icon: Cog6ToothIcon, activeIcon: Cog6ToothSolid },
   ];
 
   // tab header indicator
@@ -57,12 +59,12 @@ export default function AdminLayout() {
     if (pathname === "/admin" || pathname === "/admin/dashboard") return "Overview";
     if (pathname.includes("/manage-users")) return "User Management";
     if (pathname.includes("/verification")) return "Verification Queue";
+    if (pathname.includes("/cancellations")) return "Cancellations";
     if (pathname.includes("/transactions")) return "Transaction Logs";
-    if (pathname.includes("/credits")) return "Credit Management";
     if (pathname.includes("/services")) return "Service Listings";
     if (pathname.includes("/reports")) return "Reports";
     if (pathname.includes("/settings")) return "System Settings";
-    return "Dashboard"; 
+    return "Dashboard";
   };
 
   const currentDate = new Date().toISOString().split('T')[0];
@@ -113,7 +115,7 @@ export default function AdminLayout() {
         </div>
 
         {/* Navigation List */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-4">
+        <nav className="sidebar-scroll flex-1 space-y-1 overflow-y-auto px-4 py-4">
           <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-admin-text-muted">
             Workspace
           </p>
@@ -237,7 +239,7 @@ export default function AdminLayout() {
               <div className="mt-6 flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-center">
                 <button
                   type="button"
-                  onClick={() => setIsLogoutModalOpen(false  )}
+                  onClick={() => setIsLogoutModalOpen(false)}
                   className="w-full rounded-xl cursor-pointer border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 sm:w-auto"
                 >
                   Cancel

@@ -14,17 +14,33 @@ class PublicJobseekerResource extends JsonResource
         $services = $this->services;
         $primary  = $services->first();
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
+=======
+        $total = (int) ($this->total_requests_count ?? 0);
+        $cancelled = (int) ($this->cancelled_requests_count ?? 0);
+
+        // FIX: Only prepend asset() if the path is a local file
+        $photoUrl = null;
+        if ($profile?->photo_path) {
+            $photoUrl = str_starts_with($profile->photo_path, 'http')
+                ? $profile->photo_path
+                : asset('storage/' . $profile->photo_path);
+        }
+
+>>>>>>> origin/main
         return [
             'id'                  => $this->id,
             'name'                => $this->name,
-            'is_verified'         => (bool) $this->is_verified,     
-            'photo_path'          => $profile?->photo_path,         
+            'is_verified'         => (bool) $this->is_verified,
+            'photo_path'          => $profile?->photo_path,
+            'photo_url'           => $photoUrl, // Using the fixed logic
             'service'             => $service?->name,
             'barangay'            => $profile?->barangay,
             'availability_status' => $profile?->availability_status ?? 'unavailable',
-            'rating'              => (float) ($profile?->rating ?? 0),
+            'rating'              => round((float) ($profile?->rating ?? 0), 1),
             'jobs'                => (int) ($profile?->jobs_completed ?? 0),
+<<<<<<< HEAD
             'cancelRate'          => (float) ($profile?->cancel_rate ?? 0),
             'rate'                => $service?->rate ?? null,
 =======
@@ -96,6 +112,21 @@ class PublicJobseekerResource extends JsonResource
                 fn() => $this->buildAvailability()
             ),
 >>>>>>> Stashed changes
+=======
+            'cancelRate'          => $total > 0 ? round($cancelled / $total * 100, 1) : 0.0,
+            'rate'                => $service?->rate,
+            'rate_unit'           => $service?->rate_unit,
+            'about'               => $profile?->about,
+            'experience'          => $profile?->experience,
+            'completed_jobs'      => $this->total_requests_count ?? 0,
+            'services'            => $this->services->map(function ($s) {
+                return [
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'rate' => $s->rate
+                ];
+            }),
+>>>>>>> origin/main
         ];
     }
 

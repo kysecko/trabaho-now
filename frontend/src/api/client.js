@@ -1,41 +1,56 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL || "https://trabaho-now-api.onrender.com/api";
 
-async function request(method, path, body, { blob = false } = {}) {
-  const headers = { Accept: "application/json" };
-  const token = localStorage.getItem("token");
-  if (token) headers.Authorization = `Bearer ${token}`;
+async function request(endpoint, options = {}) {
+  const token = localStorage.getItem("token"); // <--- Read fresh every time
+  
+  const headers = {
+    Accept: "application/json",
+    ...options.headers,
+  };
 
-  const isForm = body instanceof FormData;
-  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  // Only set Content-Type if not FormData
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method,
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    ...options,
     headers,
-    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 
-  if (res.ok && blob) return res.blob();
+  const data = await response.json().catch(() => null);
 
-  const data = res.status === 204 ? null : await res.json().catch(() => null);
-
-  if (!res.ok) {
+  if (!response.ok) {
     const error = new Error(data?.message || "Request failed");
-    error.status = res.status;
-    error.errors = data?.errors; 
-    error.code = data?.code;   
+    error.status = response.status;
+    error.errors = data?.errors;
     throw error;
   }
 
   return data;
 }
 
-const api = {
-  get: (path) => request("GET", path),
-  post: (path, body) => request("POST", path, body),
-  put: (path, body) => request("PUT", path, body),
-  patch: (path, body) => request("PATCH", path, body),
-  delete: (path) => request("DELETE", path),
-  blob: (path) => request("GET", path, undefined, { blob: true }),
-};
+export default {
+  get: (url) => request(url, { method: "GET" }),
+  post: (url, body) => request(url, { method: "POST", body: body instanceof FormData ? body : JSON.stringify(body) }),
+  put: (url, body) => request(url, { method: "PUT", body: body instanceof FormData ? body : JSON.stringify(body) }),
+  delete: (url) => request(url, { method: "DELETE" }),
 
-export default api;
+ 
+  blob: async (url) => {
+    const token = localStorage.getItem("token");
+    const res = await fetch(`${API_URL}${url}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const err = new Error("Download failed");
+      err.status = res.status;
+      throw err;
+    }
+    return res.blob();
+  },
+};

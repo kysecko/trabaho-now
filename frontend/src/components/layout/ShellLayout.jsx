@@ -10,19 +10,20 @@ import { useAuth } from "../../context/AuthContext";
 
 import {
   ArrowRightOnRectangleIcon,
-  BellIcon,
   XMarkIcon,
   EllipsisHorizontalIcon,
   ExclamationTriangleIcon,
+  BellIcon,
 } from "@heroicons/react/24/outline";
+import ProfileMenu from "../ui/ProfileMenu";
 
-export default function ShellLayout({ title, links }) {
+export default function ShellLayout({ title, links, profileLink }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false); // NEW: Logout Modal State
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const bottomNavLinks = links.slice(0, 3);
   const drawerLinks = links.slice(3);
@@ -36,46 +37,37 @@ export default function ShellLayout({ title, links }) {
   const isMoreActive = !isPrimaryRoute && links.some(isRouteActive);
   const userInitial = user?.name?.charAt(0)?.toUpperCase() || "U";
 
+  // Get the current page name for the header breadcrumb
+  const activeLink = links.find((link) => isRouteActive(link));
+  const pageTitle = activeLink ? activeLink.label : title;
+
   // Close menus on route change
   useEffect(() => {
     setIsMoreMenuOpen(false);
     setIsLogoutModalOpen(false);
   }, [pathname]);
 
-  // Handle escape key and scroll lock for More Menu
+  // Handle escape key and scroll lock for Menus
   useEffect(() => {
-    if (!isMoreMenuOpen) return;
+    if (!isMoreMenuOpen && !isLogoutModalOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") setIsMoreMenuOpen(false);
+      if (event.key === "Escape") {
+        setIsMoreMenuOpen(false);
+        setIsLogoutModalOpen(false);
+      }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isMoreMenuOpen]);
+  }, [isMoreMenuOpen, isLogoutModalOpen]);
 
-  // Handle escape key and scroll lock for Logout Modal
-  useEffect(() => {
-    if (!isLogoutModalOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") setIsLogoutModalOpen(false);
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isLogoutModalOpen]);
-
-  const handleLogoutConfirm = async () => {
+  const handleConfirmLogout = async () => {
     setIsMoreMenuOpen(false);
     setIsLogoutModalOpen(false);
-
     try {
       await logout();
       navigate("/login", { replace: true });
@@ -98,14 +90,12 @@ export default function ShellLayout({ title, links }) {
       aria-label={link.label}
       className={({ isActive }) =>
         mobile
-          ? `flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${
-              isActive ? "text-[#ff4d00]" : "text-gray-400 hover:text-white"
-            }`
-          : `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
-              isActive
-                ? "bg-[#ff4d00] text-white shadow-lg shadow-orange-500/20"
-                : "text-gray-300 hover:bg-[#2b2b40] hover:text-white"
-            }`
+          ? `flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${isActive ? "text-[#ff4d00]" : "text-gray-400 hover:text-white"
+          }`
+          : `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${isActive
+            ? "bg-[#ff4d00] text-white shadow-lg shadow-orange-500/20"
+            : "text-gray-300 hover:bg-[#2b2b40] hover:text-white"
+          }`
       }
     >
       {({ isActive }) => (
@@ -141,10 +131,6 @@ export default function ShellLayout({ title, links }) {
     </div>
   );
 
-  const notificationPath = pathname.startsWith("/jobseeker")
-    ? "/jobseeker/notifications"
-    : "/client/notifications";
-
   return (
     <div className="relative flex h-dvh overflow-hidden bg-gray-50 font-sans text-gray-800">
       {/* DESKTOP SIDEBAR */}
@@ -158,61 +144,65 @@ export default function ShellLayout({ title, links }) {
           </span>
         </div>
 
-        <nav aria-label="Main navigation" className="flex-1 space-y-2 overflow-y-auto px-4 py-5">
+        <nav aria-label="Main navigation" className="sidebar-scroll flex-1 space-y-2 overflow-y-auto px-4 py-5">
           {links.map((link) => renderLink(link))}
         </nav>
 
-        <div className="space-y-5 border-t border-[#2b2b40] p-5">
-          {renderUserProfile()}
-
-          {/* Trigger Modal instead of immediate logout */}
-          <button
-            type="button"
-            onClick={() => setIsLogoutModalOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2b2b40] px-4 py-3 text-sm font-medium text-gray-300 transition-colors hover:bg-[#3b3b55] hover:text-white"
-          >
-            <ArrowRightOnRectangleIcon className="h-5 w-5" />
-            Log out
-          </button>
-        </div>
       </aside>
 
       {/* MAIN APPLICATION */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+
         {/* TOP HEADER */}
         <header className="z-20 flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6">
-          <div className="min-w-0 md:hidden">
-            <p className="truncate text-sm font-bold text-[#ff4d00]">
-              TRABAHONOW
-            </p>
-            <p className="truncate text-xs text-gray-500">{title}</p>
+
+          {/* Breadcrumbs */}
+          <div className="flex items-center gap-2 text-sm text-gray-500">
+            <span className="hidden sm:inline">{title}</span>
+            <span className="hidden sm:inline">/</span>
+            <span className="font-medium text-gray-900">{pageTitle}</span>
           </div>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-4">
+          {/* Right side actions */}
+          <div className="flex items-center gap-3">
+
+            {/* NOTIFICATIONS */}
             <button
               type="button"
-              onClick={() => navigate(notificationPath)}
+              onClick={() => navigate("/jobseeker/notifications")}
               aria-label="View notifications"
-              className="rounded-full p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#ff4d00] cursor-pointer"
             >
-              <BellIcon className="h-5 w-5" />
+              <BellIcon className="h-6 w-6" />
+
+              {user?.unreadNotifications > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff4d00] px-1 text-[9px] font-bold text-white">
+                  {user.unreadNotifications > 9
+                    ? "9+"
+                    : user.unreadNotifications}
+                </span>
+              )}
             </button>
 
-            <div className="flex items-center gap-2 py-1 pl-1 pr-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ff4d00] text-sm font-semibold text-white">
-                {userInitial}
-              </div>
-              <span className="hidden max-w-36 truncate text-sm font-medium text-gray-700 sm:block">
-                {user?.name || "User"}
-              </span>
-            </div>
+            {/* PROFILE MENU */}
+            <ProfileMenu
+              user={user}
+              onLogout={() => setIsLogoutModalOpen(true)}
+              items={[
+                ...(profileLink
+                  ? [{ label: "My profile", to: profileLink }]
+                  : []),
+                { label: "Settings", to: "/jobseeker/settings" },
+              ]}
+            />
+
           </div>
         </header>
 
         {/* PAGE CONTENT */}
         <main
           id="main-content"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-6 md:p-8"
+          className="bg-main-bg min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-6 md:p-8"
         >
           <Outlet />
         </main>
@@ -231,11 +221,10 @@ export default function ShellLayout({ title, links }) {
           aria-label="Open more menu"
           aria-expanded={isMoreMenuOpen}
           aria-haspopup="dialog"
-          className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${
-            isMoreActive || isMoreMenuOpen
-              ? "text-[#ff4d00]"
-              : "text-gray-400 hover:text-white"
-          }`}
+          className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${isMoreActive || isMoreMenuOpen
+            ? "text-[#ff4d00]"
+            : "text-gray-400 hover:text-white"
+            }`}
         >
           <EllipsisHorizontalIcon className="h-6 w-6" aria-hidden="true" />
           <span className="text-[11px] font-medium leading-tight">More</span>
@@ -289,7 +278,6 @@ export default function ShellLayout({ title, links }) {
             </nav>
 
             <div className="shrink-0 border-t border-[#2b2b40] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              {/* Trigger Modal from Mobile Drawer */}
               <button
                 type="button"
                 onClick={() => {
@@ -306,10 +294,9 @@ export default function ShellLayout({ title, links }) {
         </div>
       )}
 
-      {/* --- NEW: LOGOUT CONFIRMATION MODAL --- */}
+      {/* LOGOUT CONFIRMATION MODAL */}
       {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          {/* Backdrop */}
+        <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
           <button
             type="button"
             tabIndex={-1}
@@ -318,7 +305,6 @@ export default function ShellLayout({ title, links }) {
             className="absolute inset-0 h-full w-full cursor-default bg-black/60 backdrop-blur-sm"
           />
 
-          {/* Modal Content */}
           <div
             role="dialog"
             aria-modal="true"
@@ -329,11 +315,11 @@ export default function ShellLayout({ title, links }) {
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
                 <ExclamationTriangleIcon className="h-7 w-7 text-red-600" aria-hidden="true" />
               </div>
-              
+
               <h3 id="logout-title" className="mt-4 text-lg font-bold text-gray-900">
                 Log out of your account?
               </h3>
-              
+
               <p className="mt-2 text-sm text-gray-500">
                 Are you sure you want to log out? You will need to enter your credentials again to access your dashboard.
               </p>
@@ -348,7 +334,7 @@ export default function ShellLayout({ title, links }) {
                 </button>
                 <button
                   type="button"
-                  onClick={handleLogoutConfirm}
+                  onClick={handleConfirmLogout}
                   className="w-full rounded-xl bg-[#ff4d00] px-4 py-2.5 text-sm font-semibold cursor-pointer text-white shadow-sm transition-colors hover:bg-primary-hover sm:w-auto"
                 >
                   Continue Logout

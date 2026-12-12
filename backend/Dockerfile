@@ -15,29 +15,37 @@ COPY . .
 
 RUN composer dump-autoload --no-dev --optimize
 
-FROM ghcr.io/forlaravel/docker:latest-php8.4-fpm
 
-WORKDIR /app
+FROM serversideup/php:8.4-fpm-nginx
 
-COPY --from=vendor /app /app
+WORKDIR /var/www/html
+
+COPY --from=vendor /app /var/www/html
 
 USER root
 
-# 1. Create necessary directories and set permissions
-RUN mkdir -p /app/storage/logs \
-    /app/storage/framework/cache \
-    /app/storage/framework/sessions \
-    /app/storage/framework/views \
-    /app/bootstrap/cache \
-    && touch /app/storage/logs/laravel.log \
-    && chown -R 1000:1000 /app/storage /app/bootstrap/cache \
-    && chmod -R 775 /app/storage /app/bootstrap/cache
+# Create necessary directories
+RUN mkdir -p /var/www/html/storage/logs \
+    /var/www/html/storage/framework/cache \
+    /var/www/html/storage/framework/sessions \
+    /var/www/html/storage/framework/views \
+    /var/www/html/bootstrap/cache \
+    /var/www/html/resources/views \
+    && touch /var/www/html/storage/logs/laravel.log
 
-# 2. Force Laravel to clear config cache during the build
-RUN php artisan config:clear \
-    && php artisan route:clear \
-    && php artisan view:clear
+RUN chown -R www-data:www-data /var/www/html
 
+# Fix Nginx upload temp path (Fixes the 500 error on file upload)
+RUN mkdir -p /tmp/nginx_client_body \
+    && chmod 777 /tmp/nginx_client_body \
+    && echo "client_body_temp_path /tmp/nginx_client_body;" > /etc/nginx/conf.d/client_body_temp.conf
+
+# Disable NPM build
+ENV NPM_BUILD=false
+
+# Production environment
 ENV APP_ENV=production
 ENV APP_DEBUG=false
 ENV LOG_CHANNEL=stderr
+
+EXPOSE 8080

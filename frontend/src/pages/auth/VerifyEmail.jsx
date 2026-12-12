@@ -1,90 +1,172 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useLocation, Navigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { sendOtp, verifyOtp } from "../../api/auth";
+
+const CODE_LENGTH = 6;
+
+function OtpInput({ value, onChange, disabled, length = CODE_LENGTH }) {
+  const refs = useRef([]);
+  const digits = Array.from({ length }, (_, i) => value[i] || "");
+
+  const focusBox = (i) => {
+    const el = refs.current[Math.max(0, Math.min(i, length - 1))];
+    el?.focus();
+    el?.select();
+  };
+
+  const handleChange = (i, e) => {
+    const typed = e.target.value.replace(/\D/g, "");
+    if (!typed) return;
+
+    if (typed.length > 1) {
+      const next = (value.slice(0, i) + typed).slice(0, length);
+      onChange(next);
+      focusBox(next.length);
+      return;
+    }
+
+    const pos = Math.min(i, value.length);
+    const next = value.slice(0, pos) + typed + value.slice(pos + 1);
+    onChange(next.slice(0, length));
+    focusBox(pos + 1);
+  };
+
+  const handleKeyDown = (i, e) => {
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      if (digits[i]) {
+        onChange(value.slice(0, i) + value.slice(i + 1));
+      } else if (i > 0) {
+        onChange(value.slice(0, i - 1) + value.slice(i));
+        focusBox(i - 1);
+      }
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      focusBox(i - 1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      focusBox(i + 1);
+    }
+  };
+
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, length);
+    if (!pasted) return;
+    onChange(pasted);
+    focusBox(pasted.length);
+  };
+
+  return (
+    <div className="flex justify-center gap-3">
+      {digits.map((digit, i) => (
+        <input
+          key={i}
+          ref={(el) => (refs.current[i] = el)}
+          type="text"
+          inputMode="numeric"
+          autoComplete={i === 0 ? "one-time-code" : "off"}
+          maxLength={length}
+          value={digit}
+          disabled={disabled}
+          onChange={(e) => handleChange(i, e)}
+          onKeyDown={(e) => handleKeyDown(i, e)}
+          onPaste={handlePaste}
+          onFocus={(e) => e.target.select()}
+          aria-label={`Digit ${i + 1}`}
+          className="h-14 w-11 rounded-xl border border-gray-200 bg-white text-center text-2xl font-semibold text-navy transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60 sm:w-12"
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function VerifyEmail() {
+  const { state } = useLocation();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { login } = useAuth();
-
-  // Get the data passed from the Register page
-  const { email, tempToken } = location.state || {};
+  const email = state?.email;
 
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
 
-  // If someone tries to go to /verify directly without signing up, kick them out
-  if (!tempToken || !email) {
-    return <Navigate to="/register" replace />;
-  }
+  const autoSent = useRef(false);
 
-  // Handle resend cooldown timer
+  // No email in route state -> nothing to verify, back to register.
+  useEffect(() => {
+    if (!email) {
+      navigate("/register", { replace: true });
+    }
+  }, [email, navigate]);
+
+  const handleSendCode = async () => {
+    if (!email) return;
+    setError("");
+    setCode("");
+    setResending(true);
+    try {
+      await sendOtp(email);        // ← no token check, pass email
+      setCooldown(60);
+    } catch (err) {
+      setError(err.message || "Failed to send code. Please try again.");
+    } finally {
+      setResending(false);
+    }
+  };
+
+  // Auto-send one OTP when the page mounts.
+  useEffect(() => {
+    if (!email || autoSent.current) return;
+    autoSent.current = true;
+    handleSendCode();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [email]);
+
+  // Cooldown countdown.
   useEffect(() => {
     if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  // Helper to make API calls using the TEMPORARY token
-  const fetchWithToken = async (endpoint, method = "POST", body = null) => {
-    const options = {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-        "Authorization": `Bearer ${tempToken}`,
-      },
-    };
-    if (body) options.body = JSON.stringify(body);
-
-    // Using your actual API URL from .env
-    const res = await fetch(`${import.meta.env.VITE_API_URL}${endpoint}`, options);
-    const data = await res.json();
-
-    if (!res.ok) throw new Error(data.message || "Request failed");
-    return data;
-  };
-
-  const handleSendCode = async () => {
-    setError("");
-    setBusy(true);
-    try {
-      await fetchWithToken("/email/otp");
-      setSent(true);
-      setCooldown(60);
-    } catch (err) {
-      setError(err.message || "Failed to send code.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (code.length !== 6) return;
+    if (code.length !== CODE_LENGTH || !email) return;
 
     setBusy(true);
     setError("");
     try {
-      await fetchWithToken("/email/otp/verify", "POST", { code });
-      navigate("/login", { replace: true, state: { verified: true } });
+      await verifyOtp(email, code);   
+      navigate("/login", {
+        replace: true,
+        state: { email, verified: true },
+      });
     } catch (err) {
-      setError(err.message || "Invalid code.");
+      setError(
+        "That code didn't work. It may be incorrect or expired. Check the code and try again, or tap \"Click to resend\" to get a new one."
+      );
       setCode("");
-    } finally {
       setBusy(false);
     }
   };
+
+  if (!email) return null;
 
   return (
     <div className="w-full text-center">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-navy sm:text-3xl">Verify your email</h1>
+        <h1 className="text-2xl font-bold text-navy sm:text-3xl">
+          Verify email
+        </h1>
         <p className="mt-2 text-sm text-muted">
-          We'll send a 6-digit code to <span className="font-semibold">{email}</span>.
+          We sent a verification code to{" "}
+          <span className="font-semibold text-navy">{email}</span>. Enter the
+          code below to verify your email and complete your registration.
         </p>
       </div>
 
@@ -94,46 +176,33 @@ export default function VerifyEmail() {
         </div>
       )}
 
-      {!sent ? (
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <OtpInput value={code} onChange={setCode} disabled={busy} />
+
         <button
-          onClick={handleSendCode}
-          disabled={busy}
+          type="submit"
+          disabled={busy || resending || code.length !== CODE_LENGTH}
           className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60"
         >
-          {busy ? "Sending..." : "Send verification code"}
+          {busy ? "Verifying..." : "Continue"}
         </button>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <input
-            type="text"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="000000"
-            className="w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-2xl tracking-[0.5em] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          />
 
+        <p className="pt-2 text-sm text-navy">
+          Didn't receive the email?{" "}
           <button
-            type="submit"
-            disabled={busy || code.length !== 6}
-            className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60"
+            type="button"
+            disabled={cooldown > 0 || busy || resending}
+            onClick={handleSendCode}
+            className="font-medium text-primary hover:underline disabled:text-gray-400 disabled:no-underline"
           >
-            {busy ? "Verifying..." : "Verify & Continue"}
+            {resending
+              ? "Sending..."
+              : cooldown > 0
+                ? `Resend in ${cooldown}s`
+                : "Click to resend"}
           </button>
-
-          <div className="text-sm">
-            <button
-              type="button"
-              disabled={cooldown > 0 || busy}
-              onClick={handleSendCode}
-              className="font-semibold text-primary hover:underline disabled:text-gray-400 disabled:no-underline"
-            >
-              {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
-            </button>
-          </div>
-        </form>
-      )}
+        </p>
+      </form>
     </div>
   );
 }

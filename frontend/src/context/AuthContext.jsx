@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import api from "../api/client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import api from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -7,42 +7,62 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Re-fetch the current user (is_verified, verification_status, ...)
   const refreshUser = useCallback(async () => {
-    const u = await api.get("/user");
-    setUser(u);
-    return u;
+    try {
+      const u = await api.get('/user');
+      setUser(u);
+      return u;
+    } catch (err) {
+      setUser(null);
+      throw err;
+    }
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = localStorage.getItem('token');
     if (!token) {
       setLoading(false);
       return;
     }
     refreshUser()
       .catch((err) => {
-        
-        if (err.status === 401) localStorage.removeItem("token");
+        if (err.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setUser(null);
+        }
       })
       .finally(() => setLoading(false));
   }, [refreshUser]);
 
-  const login = (token, user) => {
-    localStorage.setItem("token", token);
+  const login = async (token, user) => {
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    setUser(null);
+
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(user));
     setUser(user);
+
+    try {
+      await refreshUser();
+    } catch (e) {
+      console.error('Failed to sync user data:', e);
+    }
   };
 
   const logout = () => {
-    localStorage.removeItem("token");
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
     setUser(null);
   };
 
-  return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
-      {children}
-    </AuthContext.Provider>
+  const contextValue = useMemo(
+    () => ({ user, loading, login, logout, refreshUser }),
+    [user, loading, refreshUser]
   );
+
+  return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
