@@ -50,4 +50,30 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(Service::class);
     }
+<<<<<<< Updated upstream
+=======
+
+    // check if the user availabilities
+    public function availabilities(): HasMany
+    {
+        return $this->hasMany(JobseekerAvailability::class);
+    }
+
+    // Requests created by a client.
+    public function clientRequests(): HasMany
+    {
+        return $this->hasMany(ServiceRequest::class, 'client_id');
+    }
+
+    // Requests sent to a jobseeker.
+    public function jobRequests(): HasMany
+    {
+        return $this->hasMany(ServiceRequest::class, 'jobseeker_id');
+    }
+
+    public function reviewsReceived(): HasMany
+    {
+        return $this->hasMany(Review::class, 'jobseeker_id');
+    }
+>>>>>>> Stashed changes
 }
