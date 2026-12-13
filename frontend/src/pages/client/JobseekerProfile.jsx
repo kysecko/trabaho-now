@@ -381,7 +381,7 @@ export default function JobseekerProfile() {
                                         type="button"
                                         disabled={isPast}
                                         onClick={() => setSelectedDate(iso)}
-                                        className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg border p-1 text-xs transition sm:min-h-[56px] sm:text-sm ${cls} ${
+                                        className={`flex min-h-12 flex-col items-center justify-center rounded-lg border p-1 text-xs transition sm:min-h-12  sm:text-sm ${cls} ${
                                             isPast ? "cursor-not-allowed opacity-40" : "hover:shadow-sm"
                                         }`}
                                     >

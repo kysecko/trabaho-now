@@ -7,24 +7,11 @@ import {
 } from "@heroicons/react/24/outline";
 
 import Button from "../../components/ui/Button";
-import WelcomeModal from "../../components/ui/WelcomeModal";
 import VerifyRequiredModal from "../../components/ui/VerifyRequiredModal";
 import JobseekerCard from "../../components/ui/dashboard/JobseekerCard";
 import { useAuth } from "../../context/AuthContext";
 import { useVerificationStatus } from "../../hooks/useVerificationStatus";
 import api from "../../api/client";
-
-const toCardData = (j) => ({
-  id: j.id,
-  name: j.name,
-  avatar: j.photo_url,
-  profession: j.service ?? "Service Provider",
-  location: j.barangay ? `${j.barangay}, Sta. Maria` : "Sta. Maria, Bulacan",
-  rating: j.rating,
-  rate: j.rate ?? 0,
-  rateUnit: j.rate_unit ?? "job",
-  verified: j.is_verified,
-});
 
 export default function ClientDashboard() {
   const navigate = useNavigate();
@@ -51,7 +38,7 @@ export default function ClientDashboard() {
         const query = new URLSearchParams({ sort: "top_rated", per_page: "8" });
         const result = await api.get(`/public/jobseekers?${query}`);
 
-        if (!ignore) setJobseekers((result?.data ?? []).map(toCardData));
+        if (!ignore) setJobseekers(result?.data ?? []);
       } catch (err) {
         if (!ignore) setError(err.message);
       } finally {
@@ -64,21 +51,18 @@ export default function ClientDashboard() {
     };
   }, []);
 
-  const handleHire = (jobseekerId) => {
-    // 1. Check verification
+  const handleViewProfile = (id) => navigate(`/client/jobseekers/${id}`);
+
+  const handleHire = (id) => {
     if (!isVerified) {
       setShowVerifyModal(true);
       return;
     }
-    
-    // 2. Navigate to the actual page (Profile or Booking Page)
-    navigate(`/client/jobseekers/${jobseekerId}`);
+    navigate(`/client/requests/new?jobseeker=${id}`);
   };
 
   return (
     <>
-      {/* <WelcomeModal /> */}
-
       <VerifyRequiredModal
         open={showVerifyModal}
         onClose={() => setShowVerifyModal(false)}
@@ -86,7 +70,6 @@ export default function ClientDashboard() {
       />
 
       <main className="w-full space-y-6">
-
         {/* Welcome section */}
         <section className="max-w-3xl space-y-4">
           <div>
@@ -154,7 +137,7 @@ export default function ClientDashboard() {
         {/* Not verified yet (never submitted) */}
         {!isVerified && !isPending && !isRejected && (
           <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
-            <div className="flex flex-col items-center sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col items-center justify-between gap-4 sm:flex-row sm:items-center">
               <div className="flex items-start gap-3">
                 <ExclamationTriangleIcon className="h-6 w-6 shrink-0 text-orange-600" />
                 <div>
@@ -173,7 +156,6 @@ export default function ClientDashboard() {
             </div>
           </div>
         )}
-
 
         {/* Top recommended jobseekers */}
         <section>
@@ -194,10 +176,11 @@ export default function ClientDashboard() {
 
             {!loading && !error && jobseekers.length > 0 && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {jobseekers.map((jobseeker) => (
+                {jobseekers.map((person) => (
                   <JobseekerCard
-                    key={jobseeker.id}
-                    jobseeker={jobseeker}
+                    key={person.id}
+                    person={person}
+                    onViewProfile={handleViewProfile}
                     onHire={handleHire}
                   />
                 ))}

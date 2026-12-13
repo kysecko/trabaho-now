@@ -58,10 +58,10 @@ export default function JobseekerCard({ person = {}, onViewProfile, onHire }) {
                         src={person.photo_url}
                         alt={person.name || "Jobseeker"}
                         onError={() => setImageError(true)}
-                        className="h-[72px] w-[72px] shrink-0 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-gray-200"
+                        className="h-18 w-18 shrink-0 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-gray-200"
                     />
                 ) : (
-                    <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-orange-100 text-lg font-bold text-primary shadow-md">
+                    <div className="flex h-18 w-18 shrink-0 items-center justify-center rounded-full bg-orange-100 text-lg font-bold text-primary shadow-md">
                         {getInitials(person.name)}
                     </div>
                 )}
