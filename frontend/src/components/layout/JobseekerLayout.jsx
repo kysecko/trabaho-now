@@ -30,8 +30,6 @@ export default function JobseekerLayout() {
     {to: "/jobseeker/transactions", label: "Transactions", icon: BanknotesIcon, activeIcon: BanknotesSolid },
     { to: "/jobseeker/calendar", label: "Calendar", icon: CalendarIcon, activeIcon: CalendarSolid },
     { to: "/jobseeker/reviews", label: "Reviews", icon: StarIcon, activeIcon: StarSolid },
-    { to: "/jobseeker/notifications", label: "Notifications", icon: BellIcon, activeIcon: BellSolid },
-    { to: "/jobseeker/settings", label: "System Settings", icon: Cog6ToothIcon, activeIcon: Cog6ToothSolid },
     { to: "/jobseeker/help", label: "Help & Support", icon: QuestionMarkCircleIcon, activeIcon: QuestionMarkCircleSolid },
   ];
 

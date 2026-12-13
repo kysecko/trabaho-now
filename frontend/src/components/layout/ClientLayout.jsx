@@ -29,8 +29,6 @@ export default function ClientLayout() {
     { to: "/client/bookings", label: "Request & Bookings", icon: BriefcaseIcon, activeIcon: BriefcaseSolid },
     { to: "/client/transactions", label: "Transactions", icon: CreditCardIcon, activeIcon: CreditCardSolid },
     { to: "/client/reviews", label: "Reviews", icon: StarIcon, activeIcon: StarSolid },
-    { to: "/client/notifications", label: "Notifications", icon: BellIcon, activeIcon: BellSolid },
-    { to: "/client/settings", label: "System Settings", icon: Cog6ToothIcon, activeIcon: Cog6ToothSolid },
     { to: "/client/help", label: "Help & Support", icon: QuestionMarkCircleIcon, activeIcon: QuestionMarkCircleSolid },
   ];
 
