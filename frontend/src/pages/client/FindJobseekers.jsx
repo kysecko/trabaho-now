@@ -1,25 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-    MagnifyingGlassIcon,
-    UserIcon,
-    AdjustmentsHorizontalIcon,
-    PaperAirplaneIcon,
-} from "@heroicons/react/24/outline";
-import {
-    MapPinIcon,
-    StarIcon,
-    CheckBadgeIcon,
-} from "@heroicons/react/24/solid";
+import { MagnifyingGlassIcon, AdjustmentsHorizontalIcon } from "@heroicons/react/24/outline";
 
-import { useAuth } from "../../context/AuthContext"; 
+import { useAuth } from "../../context/AuthContext";
 import api from "../../api/client";
 import Button from "../../components/ui/Button";
 import Field from "../../components/ui/Field";
-import VerifyRequiredModal from "../../components/ui/VerifyRequiredModal"; // NEW: shared modal
+import VerifyRequiredModal from "../../components/ui/VerifyRequiredModal";
+import JobseekerCard from "../../components/ui/dashboard/JobseekerCard"; // adjust path to where you put the card
 
 const TAGS = [
-    "All", "Plumber", "Electrician", "Home Cleaning", "Carpentry", 
+    "All", "Plumber", "Electrician", "Home Cleaning", "Carpentry",
     "Aircon service", "Painting", "Appliance repair", "Gardening",
 ];
 
@@ -32,40 +23,6 @@ const INITIAL_FILTERS = {
     date: "",
     maxRate: "",
 };
-
-const STATUS_STYLES = {
-    available: { label: "Available now", cls: "bg-green-50 text-green-600" },
-    busy: { label: "Busy", cls: "bg-amber-50 text-amber-600" },
-    unavailable: { label: "Unavailable", cls: "bg-gray-100 text-gray-500" },
-};
-
-const getAvatarColor = () => "bg-orange-100";
-
-const getInitials = (name) => {
-    return (
-        name?.trim().split(/\s+/).filter(Boolean).slice(0, 2)
-            .map((part) => part[0]).join("").toUpperCase() || "?"
-    );
-};
-
-function Avatar({ src, name, getAvatarColor, getInitials }) {
-    const [error, setError] = useState(false);
-    if (!src || error) {
-        return (
-            <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold uppercase text-primary ${getAvatarColor(name)}`}>
-                {getInitials(name)}
-            </div>
-        );
-    }
-    return (
-        <img
-            src={src}
-            alt={name || "Jobseeker"}
-            className="h-14 w-14 shrink-0 rounded-full border border-gray-200 object-cover"
-            onError={() => setError(true)}
-        />
-    );
-}
 
 function useDebounced(value, delay = 400) {
     const [debounced, setDebounced] = useState(value);
@@ -95,10 +52,8 @@ export default function FindJobseekers() {
     const [barangays, setBarangays] = useState([]);
     const [availableCount, setAvailableCount] = useState(null);
 
-    // Controls the shared verification modal
     const [showVerifyModal, setShowVerifyModal] = useState(false);
 
-    // Same rule as the dashboard, so both pages behave the same way
     const isVerified =
         user?.is_verified === true || user?.verification_status === "approved";
     const isPending = user?.verification_status === "pending";
@@ -163,9 +118,7 @@ export default function FindJobseekers() {
         setPage(1);
     };
 
-    const handleViewProfile = (id) => {
-        navigate(`/client/jobseekers/${id}`);
-    };
+    const handleViewProfile = (id) => navigate(`/client/jobseekers/${id}`);
 
     const handleQuickHire = (id) => {
         if (!isVerified) {
@@ -293,68 +246,14 @@ export default function FindJobseekers() {
             )}
 
             <section className={`grid grid-cols-1 gap-5 transition-opacity md:grid-cols-2 lg:grid-cols-3 ${loading ? "opacity-50" : ""}`}>
-                {items.map((person) => {
-                    const status = STATUS_STYLES[person.availability_status] ?? STATUS_STYLES.unavailable;
-                    return (
-                        <div key={person.id} className="relative rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md">
-                            {person.is_verified && (
-                                <div className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-1">
-                                    <CheckBadgeIcon className="h-3.5 w-3.5 text-primary" />
-                                    <span className="text-[10px] font-bold text-primary">VERIFIED</span>
-                                </div>
-                            )}
-                            <div className="flex items-start gap-3 pr-24">
-                                <Avatar src={person.photo_url} name={person.name} getAvatarColor={getAvatarColor} getInitials={getInitials} />
-                                <div className="min-w-0">
-                                    <h3 className="truncate font-bold text-navy">{person.name}</h3>
-                                    <p className="text-xs text-primary">{person.service ?? "Service Provider"}</p>
-                                    <div className={`mt-1 inline-flex rounded px-2 py-0.5 text-[10px] font-bold ${status.cls}`}>
-                                        {status.label}
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="mt-4 flex items-center justify-between text-sm">
-                                <div className="flex items-center gap-1 text-gray-600">
-                                    <MapPinIcon className="h-4 w-4 shrink-0" />
-                                    {person.barangay ?? "Sta. Maria"}
-                                </div>
-                                <div className="flex items-center gap-1 font-bold text-navy">
-                                    {person.rating ?? "0.0"}
-                                    <StarIcon className="h-4 w-4 text-yellow-400" />
-                                </div>
-                            </div>
-                            <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3">
-                                <span className="text-sm text-gray-500">Standard Rate</span>
-                                {person.rate != null ? (
-                                    <span className="text-lg font-bold text-navy">
-                                        ₱{Number(person.rate).toLocaleString("en-PH")}{" "}
-                                        <span className="text-xs font-normal text-gray-500">/ {person.rate_unit ?? "job"}</span>
-                                    </span>
-                                ) : (
-                                    <span className="text-sm text-gray-400">Not set</span>
-                                )}
-                            </div>
-                            <div className="mt-4 flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => handleViewProfile(person.id)}
-                                    className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 py-2 text-sm font-semibold text-navy transition hover:bg-gray-50"
-                                >
-                                    <UserIcon className="h-4 w-4" />
-                                    View Full Profile
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => handleQuickHire(person.id)}
-                                    className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary py-2 text-sm font-semibold text-white transition hover:bg-primary-hover"
-                                >
-                                    <PaperAirplaneIcon className="h-4 w-4" />
-                                    Quick hire
-                                </button>
-                            </div>
-                        </div>
-                    );
-                })}
+                {items.map((person) => (
+                    <JobseekerCard
+                        key={person.id}
+                        person={person}
+                        onViewProfile={handleViewProfile}
+                        onHire={handleQuickHire}
+                    />
+                ))}
             </section>
 
             {lastPage > 1 && (
@@ -379,7 +278,6 @@ export default function FindJobseekers() {
                 </div>
             )}
 
-            {/* Shared verification modal (same one used on the dashboard) */}
             <VerifyRequiredModal
                 open={showVerifyModal}
                 onClose={() => setShowVerifyModal(false)}
