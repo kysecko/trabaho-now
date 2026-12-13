@@ -7,16 +7,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class JobseekerProfile extends Model
 {
-    // Add the columns you actually have, e.g.:
     protected $fillable = [
         'user_id',
-        'profession',
-        'location',
-        'rating',
-        'rate',
-        'rate_unit',
+        'photo_path',
+        'barangay',
         'availability_status',
+        'rating',
+        'jobs_completed',
+        'about',
+        'experience',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'rating' => 'float',
+            'jobs_completed' => 'integer',
+        ];
+    }
 
     public function user(): BelongsTo
     {
