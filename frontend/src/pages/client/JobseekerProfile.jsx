@@ -6,6 +6,13 @@ import { ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "@heroicons/react/2
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/client";
 import VerifyRequiredModal from "../../components/ui/VerifyRequiredModal";
+import {
+    buildTimeline,
+    startTimes,
+    formatMinutes,
+    formatHours,
+    toTimeValue,
+} from "../../lib/schedule";
 
 const STATUS = {
     available: { label: "Available for work", cls: "bg-green-50 text-green-700", dot: "bg-green-500" },
@@ -21,7 +28,17 @@ const DAY_STYLES = {
     off: "border-gray-100 bg-gray-50 text-gray-400",
 };
 
+// Timeline bar + slot list colours
+const SEGMENT_STYLES = {
+    free: { bar: "bg-emerald-400", label: "Available", text: "text-emerald-700" },
+    booked: { bar: "bg-rose-500", label: "Booked", text: "text-rose-600" },
+    buffer: { bar: "bg-slate-300", label: "Travel Buffer", text: "text-slate-500" },
+};
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Used to compute which start times fit. Tweak if you want longer minimum jobs.
+const MIN_JOB_MINUTES = 60;
 
 const getInitials = (name) =>
     name?.trim().split(/\s+/).filter(Boolean).slice(0, 2)
@@ -38,6 +55,16 @@ const formatTime = (t) => {
     if (Number.isNaN(h)) return t;
     const suffix = h >= 12 ? "PM" : "AM";
     return `${h % 12 || 12}:${String(m || 0).padStart(2, "0")} ${suffix}`;
+};
+
+const longDate = (iso) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+    });
 };
 
 function Avatar({ src, name }) {
@@ -87,6 +114,107 @@ function Section({ title, subtitle, children, aside }) {
     );
 }
 
+/** The panel that opens under the calendar for the selected day. */
+function DaySchedule({ iso, entry, selectedTime, onSelectTime, onBook }) {
+    const timeline = buildTimeline(entry);
+    const times = startTimes(timeline, MIN_JOB_MINUTES);
+
+    let notice = null;
+    if (!entry) notice = "The provider hasn't posted hours for this day.";
+    else if (entry.status === "booked") notice = "This day is fully booked.";
+    else if (entry.status === "off") notice = "The provider is off on this day.";
+
+    return (
+        <div className="mt-5 rounded-xl border border-gray-200 bg-slate-50 p-4 sm:p-5">
+            <h3 className="text-base font-bold text-navy">{longDate(iso)}</h3>
+
+            {notice || !timeline ? (
+                <p className="mt-3 text-sm text-gray-500">{notice ?? "No open hours on this day."}</p>
+            ) : (
+                <>
+                    <p className="mt-2 text-2xl font-bold text-primary">
+                        {formatHours(timeline.openMinutes)} hrs{" "}
+                        <span className="text-sm font-medium text-gray-500">open hours available</span>
+                    </p>
+
+                    {/* Timeline bar */}
+                    <div className="mt-3">
+                        <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-200">
+                            {timeline.segments.map((seg, i) => (
+                                <div
+                                    key={i}
+                                    className={SEGMENT_STYLES[seg.type].bar}
+                                    style={{ width: `${((seg.end - seg.start) / (timeline.end - timeline.start)) * 100}%` }}
+                                    title={`${formatMinutes(seg.start)} – ${formatMinutes(seg.end)}`}
+                                />
+                            ))}
+                        </div>
+                        <div className="mt-1 flex justify-between text-[10px] text-gray-400">
+                            <span>{formatMinutes(timeline.start)}</span>
+                            <span>{formatMinutes(timeline.end)}</span>
+                        </div>
+                    </div>
+
+                    {/* Slot list */}
+                    <ul className="mt-3 space-y-2">
+                        {timeline.segments.map((seg, i) => (
+                            <li
+                                key={i}
+                                className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs"
+                            >
+                                <span className="text-gray-600">
+                                    {formatMinutes(seg.start)} – {formatMinutes(seg.end)}
+                                </span>
+                                <span className={`font-semibold ${SEGMENT_STYLES[seg.type].text}`}>
+                                    {SEGMENT_STYLES[seg.type].label}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    {/* Start times */}
+                    <h4 className="mt-5 text-sm font-bold text-navy">Pick Your Hours</h4>
+                    <p className="text-xs text-gray-500">Choose your preferred starting time.</p>
+
+                    {times.length === 0 ? (
+                        <p className="mt-3 text-sm text-gray-500">No start times fit on this day.</p>
+                    ) : (
+                        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+                            {times.map((t) => {
+                                const value = toTimeValue(t);
+                                const active = selectedTime === value;
+                                return (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        onClick={() => onSelectTime(value)}
+                                        className={`rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                                            active
+                                                ? "border-emerald-600 bg-emerald-600 text-white"
+                                                : "border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50"
+                                        }`}
+                                    >
+                                        {formatMinutes(t)}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={onBook}
+                        disabled={!selectedTime}
+                        className="mt-5 w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {selectedTime ? "Book This Day" : "Select a start time to book"}
+                    </button>
+                </>
+            )}
+        </div>
+    );
+}
+
 export default function JobseekerProfile() {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -104,6 +232,7 @@ export default function JobseekerProfile() {
     const [viewYear, setViewYear] = useState(today.getFullYear());
     const [viewMonth, setViewMonth] = useState(today.getMonth());
     const [selectedDate, setSelectedDate] = useState(null);
+    const [selectedTime, setSelectedTime] = useState("");
 
     const isVerified =
         user?.is_verified === true || user?.verification_status === "approved";
@@ -126,7 +255,7 @@ export default function JobseekerProfile() {
         return () => { ignore = true; };
     }, [id]);
 
-    // date (YYYY-MM-DD) -> { status, hours, start_time, end_time }
+    // date (YYYY-MM-DD) -> { status, hours, start_time, end_time, blocks? }
     const availabilityByDate = useMemo(() => {
         const map = {};
         (jobseeker?.availability ?? []).forEach((a) => {
@@ -135,21 +264,32 @@ export default function JobseekerProfile() {
         return map;
     }, [jobseeker]);
 
-    const hire = (serviceId) => {
+    // Goes to the request flow, carrying the chosen service / date / time
+    const hire = (serviceId, { withSchedule = false } = {}) => {
         if (!isVerified) {
             setShowVerifyModal(true);
             return;
         }
+
         const params = new URLSearchParams({ jobseeker: String(id) });
         if (serviceId) params.set("service", String(serviceId));
-        if (selectedDate) params.set("date", selectedDate);
-        navigate(`/client/requests/new?${params}`);
+        if (withSchedule && selectedDate) {
+            params.set("date", selectedDate);
+            if (selectedTime) params.set("time", selectedTime);
+        }
+
+        navigate(`/client/requests/new?${params.toString()}`);
     };
 
     const shiftMonth = (delta) => {
         const d = new Date(viewYear, viewMonth + delta, 1);
         setViewYear(d.getFullYear());
         setViewMonth(d.getMonth());
+    };
+
+    const pickDate = (iso) => {
+        setSelectedDate(iso);
+        setSelectedTime("");
     };
 
     if (loading) {
@@ -365,23 +505,23 @@ export default function JobseekerProfile() {
                                 const cls = selected
                                     ? "border-navy bg-navy text-white"
                                     : entry
-                                    ? DAY_STYLES[entry.status] ?? DAY_STYLES.off
-                                    : "border-gray-100 bg-gray-50 text-gray-500";
+                                        ? DAY_STYLES[entry.status] ?? DAY_STYLES.off
+                                        : "border-gray-100 bg-gray-50 text-gray-500";
                                 const sub =
                                     entry?.status === "booked"
                                         ? "Booked"
                                         : entry?.status === "off"
-                                        ? "Off"
-                                        : entry?.hours
-                                        ? `${entry.hours} hrs`
-                                        : "";
+                                            ? "Off"
+                                            : entry?.hours
+                                                ? `${entry.hours} hrs`
+                                                : "";
                                 return (
                                     <button
                                         key={iso}
                                         type="button"
                                         disabled={isPast}
-                                        onClick={() => setSelectedDate(iso)}
-                                        className={`flex min-h-12 flex-col items-center justify-center rounded-lg border p-1 text-xs transition sm:min-h-12  sm:text-sm ${cls} ${
+                                        onClick={() => pickDate(iso)}
+                                        className={`flex min-h-12 flex-col items-center justify-center rounded-lg border p-1 text-xs transition sm:text-sm ${cls} ${
                                             isPast ? "cursor-not-allowed opacity-40" : "hover:shadow-sm"
                                         }`}
                                     >
@@ -392,22 +532,23 @@ export default function JobseekerProfile() {
                             })}
                         </div>
 
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex flex-wrap gap-3 text-[11px] text-gray-500">
-                                <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-green-200 bg-green-50" /> Available</span>
-                                <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-amber-200 bg-amber-50" /> Limited</span>
-                                <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-red-200 bg-red-50" /> Booked</span>
-                            </div>
-                            {selectedDate && (
-                                <button
-                                    type="button"
-                                    onClick={() => hire()}
-                                    className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
-                                >
-                                    Request this date
-                                </button>
-                            )}
+                        <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-gray-500">
+                            <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-green-200 bg-green-50" /> Available</span>
+                            <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-amber-200 bg-amber-50" /> Partly booked</span>
+                            <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-red-200 bg-red-50" /> Fully booked</span>
+                            <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-gray-200 bg-gray-100" /> Day off</span>
                         </div>
+
+                        {/* Schedule for the selected day */}
+                        {selectedDate && (
+                            <DaySchedule
+                                iso={selectedDate}
+                                entry={availabilityByDate[selectedDate]}
+                                selectedTime={selectedTime}
+                                onSelectTime={setSelectedTime}
+                                onBook={() => hire(undefined, { withSchedule: true })}
+                            />
+                        )}
                     </Section>
                 </div>
 
