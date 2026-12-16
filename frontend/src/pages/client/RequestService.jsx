@@ -17,6 +17,7 @@ import { ChevronLeftIcon } from "@heroicons/react/24/solid";
 
 const STEPS = ["Job details", "Schedule & address", "Review request"];
 const MAX_PHOTOS = 5;
+const REDIRECT_SECONDS = 4; // success modal countdown before going to Hiring Requests
 const PAYMENT_METHODS = ["Cash after service", "GCash", "Maya"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -198,6 +199,8 @@ export default function RequestService() {
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState(null);
     const [showVerifyModal, setShowVerifyModal] = useState(false);
+    const [sent, setSent] = useState(false);
+    const [countdown, setCountdown] = useState(REDIRECT_SECONDS);
 
     const isVerified =
         user?.is_verified === true || user?.verification_status === "approved";
@@ -347,10 +350,18 @@ export default function RequestService() {
                 : [...form.subcategories, name]
         );
 
-    const addPhotos = (fileList) => {
-        const incoming = Array.from(fileList ?? []).filter((f) => f.type.startsWith("image/"));
-        set("photos", [...form.photos, ...incoming].slice(0, MAX_PHOTOS));
-    };
+    /* ---------- success modal: count down, then open Hiring Requests ---------- */
+    useEffect(() => {
+        if (!sent) return;
+
+        if (countdown <= 0) {
+            navigate("/client/bookings", { replace: true, state: { submitted: true } });
+            return;
+        }
+
+        const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [sent, countdown, navigate]);
 
     /* ---------- submit ---------- */
     const submit = async () => {
@@ -363,6 +374,12 @@ export default function RequestService() {
         const fields = {
             jobseeker_id: Number(jobseekerId),
             service_id: Number(form.serviceId),
+            // Your existing endpoint requires a title; build one from the service + subcategories
+            title: [service?.title ?? service?.name, form.subcategories.join(", ")]
+                .filter(Boolean)
+                .join(" – ")
+                .slice(0, 150),
+            description: form.details.trim(),
             subcategories: form.subcategories,
             quantity,
             is_urgent: form.urgent,
@@ -397,9 +414,14 @@ export default function RequestService() {
             setSubmitting(true);
             setSubmitError(null);
             await api.post("/requests", body);
-            navigate("/client/bookings", { state: { submitted: true } });
+            setCountdown(REDIRECT_SECONDS);
+            setSent(true);
         } catch (err) {
-            setSubmitError(err.message || "We couldn't send your request. Please try again.");
+            // Show every field the server complained about, not just the first message
+            const fieldMessages = err?.errors ? Object.values(err.errors).flat().join(" ") : "";
+            setSubmitError(
+                fieldMessages || err.message || "We couldn't send your request. Please try again."
+            );
         } finally {
             setSubmitting(false);
         }
@@ -737,6 +759,7 @@ export default function RequestService() {
                         <div className="flex gap-2">
                             <input
                                 type="date"
+                                value={form.altDate}
                                 min={toISODate(new Date())}
                                 onChange={(e) => set("altDate", e.target.value)}
                                 className={inputCls}
@@ -809,7 +832,7 @@ export default function RequestService() {
                 {reviewRows.map(([label, value]) => (
                     <div key={label} className="grid grid-cols-3 gap-3">
                         <dt className="text-gray-500">{label}</dt>
-                        <dd className="col-span-2 wrap-break-words font-semibold text-navy">{value}</dd>
+                        <dd className="col-span-2 wrap-break-word font-semibold text-navy">{value}</dd>
                     </div>
                 ))}
                 {form.photos.length > 0 && (
@@ -836,7 +859,7 @@ export default function RequestService() {
             {submitError && <p className="mt-3 text-sm text-red-500">{submitError}</p>}
         </div>
     );
- 
+
     return (
         <div className="flex flex-col space-y-4 px-4 pb-20 lg:px-0">
             <Link
@@ -867,7 +890,7 @@ export default function RequestService() {
                             <button
                                 type="button"
                                 onClick={() => navigate(`/client/jobseekers/${jobseekerId}`)}
-                                className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition hover:bg-gray-50"
+                                className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition hover:bg-gray-50"
                             >
                                 <ChevronLeftIcon className="h-4 w-4" />
                                 Back to profile
@@ -877,7 +900,7 @@ export default function RequestService() {
                                 type="button"
                                 onClick={back}
                                 disabled={submitting}
-                                className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition hover:bg-gray-50 disabled:opacity-50"
+                                className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition hover:bg-gray-50 disabled:opacity-50"
                             >
                                 <ChevronLeftIcon className="h-4 w-4" />
                                 Previous step
@@ -913,6 +936,60 @@ export default function RequestService() {
                     estimate={estimate}
                 />
             </div>
+
+            {/* Success modal */}
+            {sent && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="request-sent-title"
+                        className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white p-6 text-center shadow-2xl"
+                    >
+                        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
+                            <svg
+                                className="h-9 w-9 text-emerald-600"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                strokeWidth={2.5}
+                                aria-hidden="true"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </div>
+
+                        <h3 id="request-sent-title" className="mt-4 text-lg font-bold text-navy">
+                            Request sent!
+                        </h3>
+                        <p className="mt-2 text-sm text-gray-500">
+                            Your hiring request was sent to{" "}
+                            <span className="font-semibold text-navy">{jobseeker.name}</span>. They will confirm
+                            availability and the final quotation before the booking is confirmed.
+                        </p>
+
+                        <p className="mt-4 text-xs text-gray-400">
+                            Taking you to your hiring requests in {countdown}s...
+                        </p>
+                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-gray-100">
+                            <div
+                                className="h-full rounded-full bg-emerald-500 transition-all duration-1000 ease-linear"
+                                style={{ width: `${((REDIRECT_SECONDS - countdown) / REDIRECT_SECONDS) * 100}%` }}
+                            />
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => navigate("/client/bookings", { replace: true, state: { submitted: true } })}
+                            className="mt-5 w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
+                        >
+                            View my hiring requests
+                        </button>
+                    </div>
+                </div>
+            )}
 
             <VerifyRequiredModal
                 open={showVerifyModal}
