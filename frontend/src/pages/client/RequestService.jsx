@@ -737,7 +737,6 @@ export default function RequestService() {
                         <div className="flex gap-2">
                             <input
                                 type="date"
-                                value={form.altDate}
                                 min={toISODate(new Date())}
                                 onChange={(e) => set("altDate", e.target.value)}
                                 className={inputCls}
