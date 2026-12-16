@@ -12,6 +12,7 @@ import ClientSettings from "../../pages/client/ClientSettings";
 import ClientHelp from "../../pages/client/ClientHelp";
 import ClientNotifications from "../../pages/client/ClientNotifications";
 import JobseekerProfile from "../../pages/client/JobseekerProfile";
+import RequestService from "../../pages/client/RequestService";
 
 export default function ClientRoutes() {
   return [
@@ -26,9 +27,10 @@ export default function ClientRoutes() {
         <Route path="notifications" element={<ClientNotifications />} />
         <Route path="settings" element={<ClientSettings />} />
         <Route path="help" element={<ClientHelp />} />
-        
-        {/* The dynamic route */}
+
+        {/* Jobseeker profile + the 3-step request flow */}
         <Route path="jobseekers/:id" element={<JobseekerProfile />} />
+        <Route path="requests/new" element={<RequestService />} />
       </Route>
     </Route>
   ];
