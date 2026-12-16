@@ -57,9 +57,19 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  // Switch the active role (client <-> jobseeker) for the same account.
+  // The API returns { data: <user>, needs_setup: boolean }.
+  // Errors (e.g. 403 provider verification required) are thrown to the caller.
+  const switchRole = useCallback(async (role) => {
+    const res = await api.post('/role/switch', { role });
+    setUser(res.data);
+    localStorage.setItem('user', JSON.stringify(res.data));
+    return { user: res.data, needs_setup: Boolean(res.needs_setup) };
+  }, []);
+
   const contextValue = useMemo(
-    () => ({ user, loading, login, logout, refreshUser }),
-    [user, loading, refreshUser]
+    () => ({ user, loading, login, logout, refreshUser, switchRole }),
+    [user, loading, refreshUser, switchRole]
   );
 
   return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;

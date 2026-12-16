@@ -44,8 +44,10 @@ const timeAgo = (mins) => {
   return `${d} day${d === 1 ? "" : "s"} ago`;
 };
 
-const initials = (name = "") =>
-  name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+const initials = (name = "") => {
+  const safeName = typeof name === "string" ? name : String(name || "");
+  return safeName.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+};
 
 /* ---------- Constants ---------- */
 const DECLINE_REASONS = [
@@ -306,7 +308,7 @@ export default function BookingRequests({ initialRequests = null }) {
           list.map((r) => ({
             status: "pending",
             reason: "",
-            client: r.client?.name ?? "Client",
+            client: typeof r.client === "string" ? r.client : (r.client?.name ?? "Client"),
             job: r.title ?? r.service?.title ?? "Service",
             date: r.scheduled_at?.slice(0, 10) ?? daysFromNow(0),
             time: r.scheduled_at

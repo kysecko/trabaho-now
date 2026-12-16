@@ -12,7 +12,7 @@ import {
 } from "@heroicons/react/24/outline";
 
 export default function Login() {
-  const { user, login, logout } = useAuth(); // <-- Added logout
+  const { user, login, logout } = useAuth();
   const location = useLocation();
   const from = location.state?.from;
 
@@ -81,6 +81,7 @@ export default function Login() {
           name="email"
           type="email"
           autoComplete="email"
+          placeholder={"Enter your email"}
           value={form.email}
           onChange={update}
           error={first("email")}
@@ -93,6 +94,7 @@ export default function Login() {
           name="password"
           type={showPassword ? "text" : "password"}
           autoComplete="current-password"
+          placeholder={"Enter your password"}
           value={form.password}
           onChange={update}
           error={first("password")}

@@ -16,7 +16,6 @@ import {
   ExclamationTriangleIcon,
   BellIcon,
 } from "@heroicons/react/24/outline";
-
 import ProfileMenu from "../ui/ProfileMenu";
 
 export default function ShellLayout({ title, links, profileLink }) {
@@ -27,9 +26,9 @@ export default function ShellLayout({ title, links, profileLink }) {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-  // ==========================================
+  // 
   // ROLE-BASED NAVIGATION
-  // ==========================================
+  // 
 
   const normalizedRole = user?.role
     ?.toLowerCase()
@@ -61,9 +60,7 @@ export default function ShellLayout({ title, links, profileLink }) {
   const currentRoleRoutes =
     roleRoutes[normalizedRole] || roleRoutes.client;
 
-  // ==========================================
   // NAVIGATION LINKS
-  // ==========================================
 
   const bottomNavLinks = links.slice(0, 3);
   const drawerLinks = links.slice(3);

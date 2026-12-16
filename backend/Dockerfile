@@ -15,36 +15,37 @@ COPY . .
 
 RUN composer dump-autoload --no-dev --optimize
 
-FROM ghcr.io/forlaravel/docker:latest-php8.4-fpm
 
-WORKDIR /app
+FROM serversideup/php:8.4-fpm-nginx
 
-COPY --from=vendor /app /app
+WORKDIR /var/www/html
 
-# 1. Switch to root to fix all permissions
+COPY --from=vendor /app /var/www/html
+
 USER root
 
-# 2. Ensure necessary directories exist and are writable
-RUN mkdir -p /app/storage/logs \
-    /app/storage/framework/cache \
-    /app/storage/framework/sessions \
-    /app/storage/framework/views \
-    /app/bootstrap/cache \
-    /app/resources/views \
-    && touch /app/storage/logs/laravel.log
+# Create necessary directories
+RUN mkdir -p /var/www/html/storage/logs \
+    /var/www/html/storage/framework/cache \
+    /var/www/html/storage/framework/sessions \
+    /var/www/html/storage/framework/views \
+    /var/www/html/bootstrap/cache \
+    /var/www/html/resources/views \
+    && touch /var/www/html/storage/logs/laravel.log
 
-# 3. THE FIX: Give ownership of the ENTIRE app folder to www-data
-RUN chown -R www-data:www-data /app
+RUN chown -R www-data:www-data /var/www/html
 
-# 4. Disable NPM build to fix the package.json error
+# Fix Nginx upload temp path (Fixes the 500 error on file upload)
+RUN mkdir -p /tmp/nginx_client_body \
+    && chmod 777 /tmp/nginx_client_body \
+    && echo "client_body_temp_path /tmp/nginx_client_body;" > /etc/nginx/conf.d/client_body_temp.conf
+
+# Disable NPM build
 ENV NPM_BUILD=false
 
-# 5. Set production environment variables
+# Production environment
 ENV APP_ENV=production
 ENV APP_DEBUG=false
 ENV LOG_CHANNEL=stderr
 
-# 6. Do NOT switch to www-data manually. 
-# The entrypoint script of the base image handles user switching.
-# By leaving this as root, the entrypoint will correctly drop privileges 
-# and ensure the Nginx/SSL setup works without permission errors.
+EXPOSE 8080

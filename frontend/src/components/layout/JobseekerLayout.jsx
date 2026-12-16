@@ -6,8 +6,6 @@ import {
   CalendarIcon, 
   BanknotesIcon,
   StarIcon, 
-  BellIcon, 
-  Cog6ToothIcon, 
   QuestionMarkCircleIcon 
 } from "@heroicons/react/24/outline";
 import { 
@@ -17,11 +15,9 @@ import {
   CalendarIcon as CalendarSolid, 
   BanknotesIcon as BanknotesSolid,
   StarIcon as StarSolid, 
-  BellIcon as BellSolid, 
-  Cog6ToothIcon as Cog6ToothSolid, 
   QuestionMarkCircleIcon as QuestionMarkCircleSolid 
 } from "@heroicons/react/24/solid";
-
+  
 export default function JobseekerLayout() {
   const jobseekerLinks = [
     { to: "/jobseeker/dashboard", label: "Dashboard", icon: Squares2X2Icon, activeIcon: Squares2X2Solid, end: true },
