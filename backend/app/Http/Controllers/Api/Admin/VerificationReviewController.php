@@ -76,6 +76,7 @@ class VerificationReviewController
                 'rejection_reason' => null,
             ]);
 
+            // Safe for provider upgrades too: the user is already approved as a client
             $verification->user->forceFill([
                 'is_verified' => true,
                 'verification_status' => 'approved',
@@ -105,11 +106,25 @@ class VerificationReviewController
                 'rejection_reason' => $validated['reason'],
             ]);
 
-            $verification->user->forceFill([
-                'is_verified' => false,
-                'verification_status' => 'rejected',
-                'rejection_reason' => $validated['reason'],
-            ])->save();
+            $user = $verification->user;
+            $role = $verification->role instanceof \BackedEnum ? $verification->role->value : $verification->role;
+
+            // A rejected PROVIDER upgrade (the user was already approved as a client
+            // earlier) must not un-verify them as a client. Only the request is marked
+            // rejected; providerVerificationStatus() then reports "rejected".
+            $isProviderUpgrade = $role === 'jobseeker'
+                && $user->verificationRequests()
+                    ->where('status', 'approved')
+                    ->where('id', '!=', $verification->id)
+                    ->exists();
+
+            if (!$isProviderUpgrade) {
+                $user->forceFill([
+                    'is_verified' => false,
+                    'verification_status' => 'rejected',
+                    'rejection_reason' => $validated['reason'],
+                ])->save();
+            }
         });
 
         return response()->json(['message' => 'Verification rejected.']);

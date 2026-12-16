@@ -46,12 +46,38 @@ class User extends Authenticatable implements MustVerifyEmail
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            // users.role is the ACTIVE role (client or jobseeker)
             'role' => $this->role?->value,
             'email_verified_at' => $this->email_verified_at?->toISOString(),
             'is_verified' => (bool) $this->is_verified,
             'verification_status' => $this->verification_status ?? 'unverified',
             'rejection_reason' => $this->rejection_reason,
+
+            // Role switching
+            'provider_verification_status' => $this->providerVerificationStatus(),
+            'has_jobseeker_profile' => $this->jobseekerProfile()->exists(),
         ];
+    }
+
+    /**
+     * Provider (jobseeker) verification is stricter than client verification
+     * (it adds an NBI clearance and skills), so it is tracked on its own.
+     *
+     * Returns: none | pending | approved | rejected
+     */
+    public function providerVerificationStatus(): string
+    {
+        $latest = $this->verificationRequests()
+            ->where('role', 'jobseeker')
+            ->latest('id')
+            ->first();
+
+        if ($latest) {
+            return $latest->status;
+        }
+
+        // Accounts that were verified before this feature existed (e.g. seeded jobseekers)
+        return ($this->is_verified && $this->jobseekerProfile()->exists()) ? 'approved' : 'none';
     }
 
     public function idVerifications(): HasMany
@@ -73,6 +99,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(JobseekerAvailability::class);
     }
+
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);

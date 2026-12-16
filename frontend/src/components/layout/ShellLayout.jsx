@@ -83,14 +83,18 @@ export default function ShellLayout({ title, links, profileLink }) {
   const activeLink = links.find(isRouteActive);
   const pageTitle = activeLink ? activeLink.label : title;
 
+  // ==========================================
   // CLOSE MENUS ON ROUTE CHANGE
+  // ==========================================
 
   useEffect(() => {
     setIsMoreMenuOpen(false);
     setIsLogoutModalOpen(false);
   }, [pathname]);
 
+  // ==========================================
   // ESCAPE KEY AND SCROLL LOCK
+  // ==========================================
 
   useEffect(() => {
     if (!isMoreMenuOpen && !isLogoutModalOpen) return;
@@ -118,7 +122,9 @@ export default function ShellLayout({ title, links, profileLink }) {
     };
   }, [isMoreMenuOpen, isLogoutModalOpen]);
 
+  // ==========================================
   // LOGOUT
+  // ==========================================
 
   const handleConfirmLogout = async () => {
     setIsMoreMenuOpen(false);
@@ -133,7 +139,9 @@ export default function ShellLayout({ title, links, profileLink }) {
     }
   };
 
+  // ==========================================
   // RENDER NAVIGATION ICON
+  // ==========================================
 
   const renderIcon = (
     link,
@@ -153,7 +161,9 @@ export default function ShellLayout({ title, links, profileLink }) {
     );
   };
 
+  // ==========================================
   // RENDER NAVIGATION LINK
+  // ==========================================
 
   const renderLink = (link, mobile = false) => (
     <NavLink
@@ -200,7 +210,9 @@ export default function ShellLayout({ title, links, profileLink }) {
     </NavLink>
   );
 
+  // ==========================================
   // USER PROFILE
+  // ==========================================
 
   const renderUserProfile = () => (
     <div className="flex min-w-0 items-center gap-3">
@@ -220,7 +232,9 @@ export default function ShellLayout({ title, links, profileLink }) {
     </div>
   );
 
+  // ==========================================
   // HEADER PROFILE MENU ITEMS
+  // ==========================================
 
   const profileMenuItems = [
     ...(profileLink
@@ -238,12 +252,16 @@ export default function ShellLayout({ title, links, profileLink }) {
     },
   ];
 
+  // ==========================================
   // MAIN LAYOUT
+  // ==========================================
 
   return (
     <div className="relative flex h-dvh overflow-hidden bg-gray-50 font-sans text-gray-800">
 
-     {/* DESKTOP SIDEBAR */}
+      {/* ======================================
+          DESKTOP SIDEBAR
+      ====================================== */}
 
       <aside className="hidden w-64 shrink-0 flex-col border-r border-[#2b2b40] bg-navy md:flex">
 
@@ -270,7 +288,7 @@ export default function ShellLayout({ title, links, profileLink }) {
 
       {/* ======================================
           MAIN APPLICATION
-       */}
+      ====================================== */}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
 
@@ -352,9 +370,9 @@ export default function ShellLayout({ title, links, profileLink }) {
 
       </div>
 
-      {/* 
+      {/* ======================================
           MOBILE BOTTOM NAVIGATION
-       */}
+      ====================================== */}
 
       <nav
         aria-label="Mobile navigation"
@@ -390,9 +408,9 @@ export default function ShellLayout({ title, links, profileLink }) {
 
       </nav>
 
-      {/* 
+      {/* ======================================
           MORE DRAWER
-       */}
+      ====================================== */}
 
       {isMoreMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
@@ -482,9 +500,9 @@ export default function ShellLayout({ title, links, profileLink }) {
         </div>
       )}
 
-      {/* 
+      {/* ======================================
           LOGOUT CONFIRMATION MODAL
-      */}
+      ====================================== */}
 
       {isLogoutModalOpen && (
         <div className="fixed inset-0 z-100 flex items-center justify-center p-4">

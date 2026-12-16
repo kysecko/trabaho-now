@@ -30,7 +30,9 @@ class JobseekerController extends Controller
         $service = trim((string) $request->query('service', ''));
 
         $jobseekers = User::query()
-            ->where('role', 'jobseeker')
+            // A provider is anyone with a jobseeker profile, whichever role is active right now
+            ->whereHas('jobseekerProfile')
+            ->whereHas('services', fn($q) => $q->where('is_active', true))
             ->where('is_verified', true)
             ->where('verification_status', 'approved')
             ->with([
@@ -101,7 +103,7 @@ class JobseekerController extends Controller
     public function show($id)
     {
         $jobseeker = User::query()
-            ->where('role', 'jobseeker')
+            ->whereHas('jobseekerProfile')
             ->where('is_verified', true)
             ->where('verification_status', 'approved')
             ->with([
