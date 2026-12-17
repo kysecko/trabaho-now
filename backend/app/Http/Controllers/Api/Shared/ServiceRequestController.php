@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Api\Shared;
 
 use App\Http\Controllers\Controller;
+use App\Models\JobseekerAvailability;
 use App\Models\RequestEvent;
+use App\Models\Service;
 use App\Models\ServiceRequest;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ServiceRequestController extends Controller
 {
@@ -14,15 +19,23 @@ class ServiceRequestController extends Controller
     {
         $user = $request->user();
 
-        // FIX: Handle Enum vs String
+        // Handle Enum vs String
         $role = $user->role instanceof \BackedEnum ? $user->role->value : $user->role;
 
         $column = $role === 'jobseeker' ? 'jobseeker_id' : 'client_id';
 
-        // This is line 25 where it was crashing
-        return ServiceRequest::with(['client:id,name', 'jobseeker:id,name', 'service:id,name', 'events', 'messages'])
-            ->latest()
-            ->paginate(20);
+        $query = ServiceRequest::with(['client:id,name', 'jobseeker:id,name', 'service:id,name', 'events'])
+            ->withCount('messages') // messages load on demand from /requests/{id}/messages
+            ->latest();
+
+        // Only the current user's requests (admins see everything)
+        if ($role !== 'admin') {
+            $query->where($column, $user->id);
+        }
+
+        $query->when($request->query('status'), fn ($q, $status) => $q->where('status', $status));
+
+        return $query->paginate(20);
     }
 
     public function show(Request $request, ServiceRequest $serviceRequest)
@@ -33,28 +46,114 @@ class ServiceRequestController extends Controller
 
     public function store(Request $request)
     {
+        $user = $request->user();
+
         $validated = $request->validate([
-            'jobseeker_id' => 'required|exists:users,id',
-            'service_id'   => 'required|exists:services,id',
-            'title'        => 'required|string|max:255',
-            'description'  => 'nullable|string',
-            'address'      => 'required|string|max:255',
-            'barangay'     => 'nullable|string|max:255',
-            'scheduled_at' => 'nullable|date',
-            'agreed_rate'  => 'nullable|integer|min:0',
+            // Must be a verified provider, and not the client themselves
+            'jobseeker_id' => [
+                'required', 'integer',
+                Rule::exists('users', 'id')->where('is_verified', true),
+                Rule::notIn([$user->id]),
+            ],
+            // The service must belong to that provider and be active
+            'service_id' => [
+                'required', 'integer',
+                Rule::exists('services', 'id')->where(fn ($q) => $q
+                    ->where('user_id', $request->input('jobseeker_id'))
+                    ->where('is_active', true)),
+            ],
+            'title'          => ['required', 'string', 'max:255'],
+            'description'    => ['nullable', 'string', 'max:2000'],
+            'address'        => ['required', 'string', 'max:255'],
+            'barangay'       => ['nullable', 'string', 'max:255'],
+            'scheduled_at'   => ['required', 'date', 'after:now'],
+            'quantity'       => ['nullable', 'integer', 'min:1', 'max:100'],
+            'subcategories'  => ['nullable', 'array', 'max:20'],
+            'subcategories.*'=> ['string', 'max:100'],
+            'is_urgent'      => ['nullable', 'boolean'],
+            'contact_number' => ['required', 'string', 'max:20'],
+            'instructions'   => ['nullable', 'string', 'max:1000'],
+            'alt_date'       => ['nullable', 'date', 'after_or_equal:today'],
+            'alt_time'       => ['nullable', 'date_format:H:i'],
+            'payment_method' => ['nullable', Rule::in(['Cash after service', 'GCash', 'Maya'])],
+            'payment_note'   => ['nullable', 'string', 'max:255'],
+            'photos'         => ['nullable', 'array', 'max:5'],
+            'photos.*'       => ['image', 'max:5120'], // 5 MB each
         ]);
 
-        $validated['client_id'] = $request->user()->id;
-        $validated['status'] = 'pending';
+        $service   = Service::findOrFail($validated['service_id']);
+        $quantity  = (int) ($validated['quantity'] ?? 1);
+        $scheduled = Carbon::parse($validated['scheduled_at']);
+        $date      = $scheduled->toDateString();
 
-        $serviceRequest = ServiceRequest::create($validated);
+        // Refuse days the provider is off / fully booked
+        $unavailable =
+            JobseekerAvailability::where('user_id', $validated['jobseeker_id'])
+                ->whereDate('date', $date)
+                ->whereIn('status', ['booked', 'off'])
+                ->exists()
+            || ServiceRequest::where('jobseeker_id', $validated['jobseeker_id'])
+                ->whereIn('status', ['accepted', 'in_progress'])
+                ->whereDate('scheduled_at', $date)
+                ->exists();
 
-        RequestEvent::create([
-            'service_request_id' => $serviceRequest->id,
-            'actor_id'           => $request->user()->id,
-            'actor_role'         => 'client',
-            'type'               => 'created',
-        ]);
+        if ($unavailable) {
+            throw ValidationException::withMessages([
+                'scheduled_at' => 'The provider is not available on that date. Please pick another day.',
+            ]);
+        }
+
+        $serviceRequest = DB::transaction(function () use ($request, $user, $validated, $service, $quantity, $scheduled) {
+            $sr = new ServiceRequest();
+
+            // Make sure the new JSON / boolean columns are cast even if the model doesn't list them yet
+            $sr->mergeCasts([
+                'subcategories' => 'array',
+                'photos'        => 'array',
+                'is_urgent'     => 'boolean',
+            ]);
+
+            $sr->forceFill([
+                'client_id'      => $user->id,
+                'jobseeker_id'   => $validated['jobseeker_id'],
+                'service_id'     => $service->id,
+                'title'          => $validated['title'],
+                'description'    => $validated['description'] ?? null,
+                'address'        => $validated['address'],
+                'barangay'       => $validated['barangay'] ?? null,
+                'scheduled_at'   => $scheduled,
+                'quantity'       => $quantity,
+                'subcategories'  => $validated['subcategories'] ?? [],
+                'is_urgent'      => (bool) ($validated['is_urgent'] ?? false),
+                'contact_number' => $validated['contact_number'],
+                'instructions'   => $validated['instructions'] ?? null,
+                'alt_date'       => $validated['alt_date'] ?? null,
+                'alt_time'       => $validated['alt_time'] ?? null,
+                'payment_method' => $validated['payment_method'] ?? 'Cash after service',
+                'payment_note'   => $validated['payment_note'] ?? null,
+                // Never trust a price sent by the browser: rate x quantity from the service itself
+                'agreed_rate'    => $service->rate * $quantity,
+                'status'         => 'pending',
+            ])->save();
+
+            // Optional photos (public disk: run `php artisan storage:link` once)
+            if ($request->hasFile('photos')) {
+                $paths = [];
+                foreach ($request->file('photos') as $file) {
+                    $paths[] = $file->store("service-requests/{$sr->id}", 'public');
+                }
+                $sr->forceFill(['photos' => $paths])->save();
+            }
+
+            RequestEvent::create([
+                'service_request_id' => $sr->id,
+                'actor_id'           => $user->id,
+                'actor_role'         => 'client',
+                'type'               => 'created',
+            ]);
+
+            return $sr;
+        });
 
         return response()->json($serviceRequest->load('jobseeker:id,name'), 201);
     }
@@ -66,7 +165,13 @@ class ServiceRequestController extends Controller
 
     public function decline(Request $request, ServiceRequest $serviceRequest)
     {
-        return $this->transition($request, $serviceRequest, 'declined', ['pending']);
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        return $this->transition($request, $serviceRequest, 'declined', ['pending'], [
+            'decline_reason' => $validated['reason'] ?? null,
+        ]);
     }
 
     public function complete(Request $request, ServiceRequest $serviceRequest)
@@ -143,7 +248,8 @@ class ServiceRequestController extends Controller
             $user = $request->user();
             $actorRole = $user->id === $locked->jobseeker_id ? 'jobseeker' : 'client';
 
-            $locked->update(array_merge(['status' => $to], $extra));
+            // forceFill so new columns (e.g. decline_reason) save even if not in $fillable
+            $locked->forceFill(array_merge(['status' => $to], $extra))->save();
 
             RequestEvent::create([
                 'service_request_id' => $locked->id,
