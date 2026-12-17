@@ -16,6 +16,7 @@ import CancelDialog from "../../components/ui/dashboard/CancelDialog";
 import ChatPanel from "../../components/ui/dashboard/ChatPanel";
 import bookings from "../../api/bookings";
 import { useAuth } from "../../context/AuthContext";
+import { normalizeRequest } from "../../lib/requests";
 
 /* ---------- Helpers ---------- */
 const daysFromNow = (n) => {
@@ -130,11 +131,10 @@ function DeclineModal({ request, onClose, onConfirm }) {
               type="button"
               aria-pressed={reason === r}
               onClick={() => setReason(reason === r ? "" : r)}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-                reason === r
+              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${reason === r
                   ? "border-primary bg-primary-soft text-primary"
                   : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"
-              }`}
+                }`}
             >
               {r}
             </button>
@@ -169,9 +169,8 @@ function RequestCard({ request: r, onAccept, onDecline, onCancel, onMessage }) {
 
   return (
     <article
-      className={`rounded-2xl border border-gray-200 bg-white p-5 shadow-sm ${
-        pending && r.severity === "emergency" ? "border-l-4 border-l-red-500" : ""
-      }`}
+      className={`rounded-2xl border border-gray-200 bg-white p-5 shadow-sm ${pending && r.severity === "emergency" ? "border-l-4 border-l-red-500" : ""
+        }`}
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -287,7 +286,7 @@ export default function BookingRequests({ initialRequests = null }) {
 
   const [tab, setTab] = useState("pending");
   const [sort, setSort] = useState("urgent");
-  
+
   const [declining, setDeclining] = useState(null);
   const [cancelling, setCancelling] = useState(null);
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -304,24 +303,7 @@ export default function BookingRequests({ initialRequests = null }) {
       .then((data) => {
         if (cancelled) return;
         const list = Array.isArray(data) ? data : data?.data ?? [];
-        setRequests(
-          list.map((r) => ({
-            status: "pending",
-            reason: "",
-            client: typeof r.client === "string" ? r.client : (r.client?.name ?? "Client"),
-            job: r.title ?? r.service?.title ?? "Service",
-            date: r.scheduled_at?.slice(0, 10) ?? daysFromNow(0),
-            time: r.scheduled_at
-              ? new Date(r.scheduled_at).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })
-              : "TBD",
-            location: r.barangay ?? r.address ?? "",
-            budget: r.agreed_rate ?? 0,
-            message: r.description ?? "",
-            receivedMinsAgo: 0,
-            conflict: null,
-            ...r,
-          }))
-        );
+        setRequests(list.map(normalizeRequest));
         setLoading(false);
       })
       .catch((e) => {
@@ -442,15 +424,13 @@ export default function BookingRequests({ initialRequests = null }) {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
-              tab === t.key ? "border-primary text-primary" : "border-transparent text-muted hover:text-navy"
-            }`}
+            className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${tab === t.key ? "border-primary text-primary" : "border-transparent text-muted hover:text-navy"
+              }`}
           >
             {t.label}
             <span
-              className={`rounded-full px-2 py-0.5 text-xs ${
-                t.key === "pending" && counts.pending > 0 ? "bg-primary text-white" : "bg-gray-100 text-gray-600"
-              }`}
+              className={`rounded-full px-2 py-0.5 text-xs ${t.key === "pending" && counts.pending > 0 ? "bg-primary text-white" : "bg-gray-100 text-gray-600"
+                }`}
             >
               {counts[t.key]}
             </span>
