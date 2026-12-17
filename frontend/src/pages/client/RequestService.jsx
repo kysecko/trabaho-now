@@ -371,10 +371,11 @@ export default function RequestService() {
             return;
         }
 
+        // Only what the API validates; the server works out the price itself
         const fields = {
             jobseeker_id: Number(jobseekerId),
             service_id: Number(form.serviceId),
-            // Your existing endpoint requires a title; build one from the service + subcategories
+            // The API requires a title; build one from the service + subcategories
             title: [service?.title ?? service?.name, form.subcategories.join(", ")]
                 .filter(Boolean)
                 .join(" – ")
@@ -383,19 +384,15 @@ export default function RequestService() {
             subcategories: form.subcategories,
             quantity,
             is_urgent: form.urgent,
-            details: form.details.trim(),
             barangay: form.barangay,
             address: form.address.trim(),
             contact_number: form.contact.replace(/\s|-/g, ""),
             instructions: form.instructions.trim() || null,
-            scheduled_date: form.date,
-            scheduled_time: form.time,
             scheduled_at: `${form.date} ${form.time}:00`,
             alt_date: form.altDate || null,
             alt_time: form.altTime || null,
             payment_method: form.payment,
             payment_note: form.paymentNote.trim() || null,
-            estimated_total: estimate,
         };
 
         // JSON normally; multipart only when photos are attached
