@@ -69,7 +69,7 @@ export default function ShellLayout({ title, links, profileLink }) {
     link.end
       ? pathname === link.to
       : pathname === link.to ||
-        pathname.startsWith(`${link.to}/`);
+      pathname.startsWith(`${link.to}/`);
 
   const isPrimaryRoute = bottomNavLinks.some(isRouteActive);
 
@@ -174,16 +174,14 @@ export default function ShellLayout({ title, links, profileLink }) {
       aria-label={link.label}
       className={({ isActive }) =>
         mobile
-          ? `flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${
-              isActive
-                ? "text-[#ff4d00]"
-                : "text-gray-400 hover:text-white"
-            }`
-          : `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
-              isActive
-                ? "bg-[#ff4d00] text-white shadow-lg shadow-orange-500/20"
-                : "text-gray-300 hover:bg-[#2b2b40] hover:text-white"
-            }`
+          ? `flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${isActive
+            ? "text-[#ff4d00]"
+            : "text-gray-400 hover:text-white"
+          }`
+          : `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${isActive
+            ? "bg-[#ff4d00] text-white shadow-lg shadow-orange-500/20"
+            : "text-gray-300 hover:bg-[#2b2b40] hover:text-white"
+          }`
       }
     >
       {({ isActive }) => (
@@ -237,21 +235,11 @@ export default function ShellLayout({ title, links, profileLink }) {
   // ==========================================
 
   const profileMenuItems = [
-    ...(profileLink
-      ? [
-          {
-            label: "My profile",
-            to: profileLink,
-          },
-        ]
-      : []),
-
     {
-      label: "Settings",
-      to: currentRoleRoutes.settings,
+      label: "Profile Settings",
+      to: currentRoleRoutes?.settings || "/settings",
     },
   ];
-
   // ==========================================
   // MAIN LAYOUT
   // ==========================================
@@ -389,11 +377,10 @@ export default function ShellLayout({ title, links, profileLink }) {
           aria-label="Open more menu"
           aria-expanded={isMoreMenuOpen}
           aria-haspopup="dialog"
-          className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${
-            isMoreActive || isMoreMenuOpen
+          className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors ${isMoreActive || isMoreMenuOpen
               ? "text-[#ff4d00]"
               : "text-gray-400 hover:text-white"
-          }`}
+            }`}
         >
           <EllipsisHorizontalIcon
             className="h-6 w-6"

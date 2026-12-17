@@ -21,7 +21,7 @@ export default function ClientRoutes() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<ClientDashboard />} />
         <Route path="search" element={<FindJobseekers />} />
-        <Route path="bookings" element={<HiringRequests />} />
+        <Route path="hiring-requests" element={<HiringRequests />} />
         <Route path="transactions" element={<ClientTransactions />} />
         <Route path="reviews" element={<ClientReviews />} />
         <Route path="notifications" element={<ClientNotifications />} />

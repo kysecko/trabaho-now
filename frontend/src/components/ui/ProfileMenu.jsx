@@ -145,9 +145,8 @@ export default function ProfileMenu({ user, onLogout, items = [] }) {
                       aria-checked={active}
                       disabled={switching}
                       onClick={() => handleSelect(role)}
-                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition disabled:opacity-60 ${
-                        active ? "bg-[#ff4d00] text-white" : "text-navy hover:bg-gray-50"
-                      }`}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition disabled:opacity-60 ${active ? "bg-[#ff4d00] text-white" : "text-navy hover:bg-gray-50"
+                        }`}
                     >
                       <Icon className="h-5 w-5 shrink-0" />
                       <span className="flex-1 text-left">
@@ -192,7 +191,7 @@ export default function ProfileMenu({ user, onLogout, items = [] }) {
               setOpen(false);
               onLogout?.();
             }}
-            className="flex w-full items-center gap-3 rounded-lg bg-[#ff4d00] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
+            className="flex w-full items-center gap-3 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 active:bg-red-800"
           >
             <ArrowRightOnRectangleIcon className="h-5 w-5" />
             Log Out
@@ -202,7 +201,7 @@ export default function ProfileMenu({ user, onLogout, items = [] }) {
 
       {/* Verification gate for first-time providers */}
       {gate && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
           <button
             type="button"
             tabIndex={-1}
