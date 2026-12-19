@@ -4,8 +4,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Admin\VerificationReviewController;
+use App\Http\Controllers\Api\Shared\ServiceRequestController;
 use Illuminate\Support\Facades\Broadcast;
-Route::get('/run-migrations', function () {
+
+// ─────────────────────────────────────────────────────────────
+// Run migrations from the browser (for hosts with no shell, e.g. Render free tier).
+// Locked: it only runs with ?key=<MIGRATE_KEY>. Set MIGRATE_KEY to a long random
+// value in .env / your host's environment, and remove this route once you have a shell.
+// Without MIGRATE_KEY the route behaves as if it does not exist.
+// ─────────────────────────────────────────────────────────────
+Route::get('/run-migrations', function (Request $request) {
+    $secret = (string) env('MIGRATE_KEY');
+
+    abort_unless($secret !== '' && hash_equals($secret, (string) $request->query('key')), 404);
+
     try {
         \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
         return response()->json(['message' => 'Migrations ran successfully!']);
@@ -14,25 +26,8 @@ Route::get('/run-migrations', function () {
     }
 });
 
-Route::get('/test-requests', function () {
-    try {
-        $user = auth()->user() ?? \App\Models\User::where('role', 'client')->first();
-        $role = $user->role instanceof \BackedEnum ? $user->role->value : $user->role;
-        $column = $role === 'jobseeker' ? 'jobseeker_id' : 'client_id';
-
-        $requests = \App\Models\ServiceRequest::with(['client:id,name', 'jobseeker:id,name', 'service:id,title', 'events', 'messages'])
-            ->where($column, $user->id)
-            ->paginate(20);
-
-        return response()->json(['success' => true, 'data' => $requests]);
-    } catch (\Throwable $e) {
-        return response()->json([
-            'error' => $e->getMessage(),
-            'file' => $e->getFile(),
-            'line' => $e->getLine(),
-        ], 500);
-    }
-});
+// (The old /test-requests debug route was removed: it was public, ignored login,
+//  and queried a column that doesn't exist.)
 
 require __DIR__ . '/api/auth.php';
 Broadcast::routes(['middleware' => ['auth:sanctum']]);
@@ -58,6 +53,15 @@ Route::get(
     ->name('admin.verifications.document')
     ->middleware('signed');
 
+// Photos a client attached to a request (Signed URLs, so <img src> works without a login header)
+Route::get(
+    '/requests/{serviceRequest}/photos/{index}',
+    [ServiceRequestController::class, 'photo']
+)
+    ->whereNumber('index')
+    ->name('requests.photo')
+    ->middleware('signed');
+
 // ─────────────────────────────────────────────────────────────
 // Authenticated endpoints
 // ─────────────────────────────────────────────────────────────
@@ -69,13 +73,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('verified')->group(function () {
 
-        // Shared routes (verification submission)
+        // Shared routes (verification submission, role switching)
         require __DIR__ . '/api/shared.php';
 
         // Anything that needs an approved identity goes here
         Route::middleware('verified.identity')->group(function () {
 
-            // NEW: Request Lifecycle & Chat
+            // Request lifecycle, client profile & chat
             require __DIR__ . '/api/requests.php';
 
             // Uncomment these once you move your client/jobseeker specific routes out
