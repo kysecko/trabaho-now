@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Http\Controllers\Api\Shared;
@@ -201,14 +202,12 @@ class ServiceRequestController extends Controller
 
                 'payment_note' => $validated['payment_note'] ?? null,
 
-                // Calculate the price using the service rate.
                 'agreed_rate' => $service->rate * $quantity,
 
                 'status' => 'pending',
             ])->save();
 
-            // Optional photos. Stored on the private disk and served through a signed
-            // route (see photo() below), so no `storage:link` symlink is needed.
+            // Upload photos to the configured storage disk.
             if ($request->hasFile('photos')) {
                 $disk = config(
                     'filesystems.request_photos_disk',
@@ -218,9 +217,23 @@ class ServiceRequestController extends Controller
                 $paths = [];
 
                 foreach ($request->file('photos') as $file) {
-                    $paths[] = $file->store("service-requests/{$sr->id}", 'local');
+                    $path = $file->store(
+                        "service-requests/{$sr->id}",
+                        $disk
+                    );
+
+                    if (! $path) {
+                        throw new \RuntimeException(
+                            'Unable to upload request photo.'
+                        );
+                    }
+
+                    $paths[] = $path;
                 }
-                $sr->forceFill(['photos' => $paths])->save();
+
+                $sr->forceFill([
+                    'photos' => $paths,
+                ])->save();
             }
 
             RequestEvent::create([
@@ -423,13 +436,7 @@ class ServiceRequestController extends Controller
     }
 
     /**
-     * GET /requests/{serviceRequest}/photos/{index}
-     *
-     * Streams a request photo through the API.
-     * The URL is signed, so an authentication header is not needed.
-     *
-     * Checks the configured photo disk first, then checks local/public
-     * disks for photos uploaded by older versions of the application.
+     * Stream a request photo through the signed API route.
      */
     public function photo(
         ServiceRequest $serviceRequest,
@@ -445,21 +452,29 @@ class ServiceRequestController extends Controller
 
         abort_unless($path, 404, 'Photo path not found.');
 
-        foreach (['local', 'public'] as $disk) {
+        // Check configured storage first, then legacy disks.
+        $configuredDisk = config(
+            'filesystems.request_photos_disk',
+            'local'
+        );
+
+        $disks = array_unique([
+            $configuredDisk,
+            'local',
+            'public',
+        ]);
+
+        foreach ($disks as $disk) {
             if (Storage::disk($disk)->exists($path)) {
                 return Storage::disk($disk)->response($path);
             }
         }
 
-        abort(404);
+        abort(404, 'Photo not found in storage.');
     }
 
     /**
-     * Adds the data needed by the frontend:
-     * - Signed photo URLs
-     * - Decoded subcategory list
-     * - Hides the client's phone number from the jobseeker
-     *   until the request is accepted.
+     * Prepare request data for the frontend.
      */
     private function present(
         ServiceRequest $sr,
@@ -477,7 +492,6 @@ class ServiceRequestController extends Controller
             $subs = json_decode($subs, true);
         }
 
-        // Generate temporary signed URLs for the photos.
         $urls = [];
 
         foreach (array_values((array) $photos) as $i => $path) {
@@ -510,7 +524,7 @@ class ServiceRequestController extends Controller
     }
 
     /**
-     * Make sure the user belongs to this request.
+     * Ensure the user belongs to this request.
      */
     private function authorizeParty(
         $user,
