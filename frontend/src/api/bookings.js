@@ -1,4 +1,4 @@
-import http from "./client"; 
+import http from "./client";
 
 const bookings = {
   // Create a new request
@@ -14,6 +14,10 @@ const bookings = {
   // cancellation
   cancel: (id, { reason, note }) =>
     http.post(`/requests/${id}/cancel`, { reason, note }),
+
+  // the client behind a request (jobseeker side): profile, reliability, reviews
+  clientProfile: (id) => http.get(`/requests/${id}/client`),
+  reportClient: (id, payload) => http.post(`/requests/${id}/report-client`, payload),
 
   // chat
   messages: (id) => http.get(`/requests/${id}/messages`),
