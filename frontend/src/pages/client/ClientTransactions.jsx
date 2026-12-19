@@ -11,7 +11,6 @@ import {
   WrenchScrewdriverIcon
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
-import VerificationLock from '../../components/ui/VerificationLock';
 
 // Mock Data for Top-up transactions
 const MOCK_TOPUPS = [
@@ -45,7 +44,7 @@ export default function ClientTransactions() {
                     <p className="text-sm text-gray-500 mt-1">Manage your credits and view your usage history.</p>
                 </div>
 
-                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-gray-800 to-gray-900 p-8 text-white shadow-xl">
+                <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-gray-800 to-gray-900 p-8 text-white shadow-xl">
                     <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/5 blur-2xl"></div>
                     <p className="text-sm font-medium text-gray-400 mb-1">Available Credits</p>
                     <h2 className="text-4xl font-extrabold tracking-tight blur-sm select-none">1,250 Credits</h2>

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { StarIcon, LockClosedIcon, ChatBubbleBottomCenterTextIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
-import VerificationLock from '../../components/ui/VerificationLock';
 
 // Mock Data for Reviews Given (Client reviewing a worker)
 const MOCK_REVIEWS_GIVEN = [
