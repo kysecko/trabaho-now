@@ -1,5 +1,5 @@
 import ModalShell from "./ModalShell";
-import PhotoGrid from "./PhotoGrid";
+import PhotoPreview from "./PhotoPreview";
 
 const peso = (n) => `₱${Number(n || 0).toLocaleString("en-PH")}`;
 
@@ -23,6 +23,7 @@ export default function RequestDetailsModal({ request: r, onClose, onOpenPhoto }
   return (
     <ModalShell
       onClose={onClose}
+      maxWidth="max-w-lg"
       title="Request Details"
       subtitle="Review the job information before accepting."
       footer={
@@ -72,7 +73,7 @@ export default function RequestDetailsModal({ request: r, onClose, onOpenPhoto }
           <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-500">
             Photos from the client ({r.photos.length})
           </p>
-          <PhotoGrid photos={r.photos} max={6} size="h-20 w-20" onOpen={(i) => onOpenPhoto(r.photos, i)} />
+          <PhotoPreview photos={r.photos} onOpen={(i) => onOpenPhoto(r.photos, i)} />
         </div>
       )}
     </ModalShell>
