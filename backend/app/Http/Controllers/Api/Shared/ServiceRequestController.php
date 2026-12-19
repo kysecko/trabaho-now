@@ -207,15 +207,8 @@ class ServiceRequestController extends Controller
                 'status' => 'pending',
             ])->save();
 
-            /*
-             * PHOTO UPLOAD
-             *
-             * Uses PHOTO_DISK from the Laravel environment.
-             * Set PHOTO_DISK=supabase on Render.
-             *
-             * Files are stored in:
-             * service-requests/{request_id}/
-             */
+            // Optional photos. Stored on the private disk and served through a signed
+            // route (see photo() below), so no `storage:link` symlink is needed.
             if ($request->hasFile('photos')) {
                 $disk = config(
                     'filesystems.request_photos_disk',
@@ -225,24 +218,9 @@ class ServiceRequestController extends Controller
                 $paths = [];
 
                 foreach ($request->file('photos') as $file) {
-                    // IMPORTANT: use $disk, not the hardcoded 'local'.
-                    $path = $file->store(
-                        "service-requests/{$sr->id}",
-                        $disk
-                    );
-
-                    if (! $path) {
-                        throw new \RuntimeException(
-                            'Unable to upload request photo.'
-                        );
-                    }
-
-                    $paths[] = $path;
+                    $paths[] = $file->store("service-requests/{$sr->id}", 'local');
                 }
-
-                $sr->forceFill([
-                    'photos' => $paths,
-                ])->save();
+                $sr->forceFill(['photos' => $paths])->save();
             }
 
             RequestEvent::create([
@@ -467,26 +445,13 @@ class ServiceRequestController extends Controller
 
         abort_unless($path, 404, 'Photo path not found.');
 
-        // Check Supabase (or whichever disk is configured) first.
-        $configuredDisk = config(
-            'filesystems.request_photos_disk',
-            'local'
-        );
-
-        // Keep compatibility with older local/public uploads.
-        $disks = array_unique([
-            $configuredDisk,
-            'local',
-            'public',
-        ]);
-
-        foreach ($disks as $disk) {
+        foreach (['local', 'public'] as $disk) {
             if (Storage::disk($disk)->exists($path)) {
                 return Storage::disk($disk)->response($path);
             }
         }
 
-        abort(404, 'Photo not found in storage.');
+        abort(404);
     }
 
     /**
