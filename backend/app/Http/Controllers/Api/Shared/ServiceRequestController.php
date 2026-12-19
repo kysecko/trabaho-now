@@ -145,12 +145,14 @@ class ServiceRequestController extends Controller
                 'status'         => 'pending',
             ])->save();
 
-            // Optional photos. Stored on the private disk and served through a signed
-            // route (see photo() below), so no `storage:link` symlink is needed.
+            // Optional photos. Served through a signed route (see photo() below), so no
+            // `storage:link` symlink is needed. Set PHOTO_DISK=s3 on hosts with a temporary
+            // disk (Render, Heroku...) so the files survive restarts and deploys.
             if ($request->hasFile('photos')) {
+                $disk  = config('filesystems.request_photos_disk', 'local');
                 $paths = [];
                 foreach ($request->file('photos') as $file) {
-                    $paths[] = $file->store("service-requests/{$sr->id}", 'local');
+                    $paths[] = $file->store("service-requests/{$sr->id}", $disk);
                 }
                 $sr->forceFill(['photos' => $paths])->save();
             }
@@ -289,9 +291,16 @@ class ServiceRequestController extends Controller
         $path = array_values((array) $photos)[$index] ?? null;
         abort_unless($path, 404);
 
-        foreach (['local', 'public'] as $disk) {
-            if (Storage::disk($disk)->exists($path)) {
-                return Storage::disk($disk)->response($path);
+        // The configured disk first, then older locations so earlier uploads still show
+        $disks = array_unique([config('filesystems.request_photos_disk', 'local'), 'local', 'public']);
+
+        foreach ($disks as $disk) {
+            try {
+                if (Storage::disk($disk)->exists($path)) {
+                    return Storage::disk($disk)->response($path);
+                }
+            } catch (\Throwable $e) {
+                report($e); // e.g. bucket not configured: try the next disk
             }
         }
 
