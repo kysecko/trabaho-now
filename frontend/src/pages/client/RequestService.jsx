@@ -979,7 +979,7 @@ export default function RequestService() {
 
                         <button
                             type="button"
-                            onClick={() => navigate("/client/bookings", { replace: true, state: { submitted: true } })}
+                            onClick={() => navigate("/client/hiring-requests", { replace: true, state: { submitted: true } })}
                             className="mt-5 w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
                         >
                             View my hiring requests
