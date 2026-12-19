@@ -2,107 +2,26 @@ import React, { useMemo, useState } from "react";
 import {
   WalletIcon,
   LockClosedIcon,
-  DocumentTextIcon,
-} from "@heroicons/react/24/outline";
-import { useAuth } from "../../context/AuthContext";
+  GiftIcon,
+  XMarkIcon,
+  SparklesIcon,
+  WrenchScrewdriverIcon
+} from '@heroicons/react/24/outline';
+import { useAuth } from '../../context/AuthContext';
 
-/* ---------- Mock data ---------- */
-const PACKAGES = [
-  {
-    id: "starter",
-    name: "Starter",
-    credits: 50,
-    price: 69,
-    perCredit: 1.38,
-  },
-  {
-    id: "basic",
-    name: "Basic",
-    credits: 100,
-    price: 99,
-    perCredit: 0.99,
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    credits: 150,
-    price: 169,
-    perCredit: 1.13,
-  },
+// Mock Data for Top-up transactions
+const MOCK_TOPUPS = [
+  { id: 1, title: "Top-up via GCash", amount: 2000, date: "Oct 22, 2026", status: "completed" },
+  { id: 2, title: "Top-up via GCash", amount: 1500, date: "Oct 18, 2026", status: "completed" },
 ];
 
-const MOCK_TRANSACTIONS = [
-  {
-    id: 1,
-    date: "Nov 08, 10:42",
-    type: "Purchase",
-    description: "Starter · GCash · Ref TN-20261108-0042",
-    paymentStatus: "Successful",
-    credits: 50,
-    balance: 140,
-    receipt: true,
-  },
-  {
-    id: 2,
-    date: "Nov 08, 11:05",
-    type: "Deduction",
-    description: "Hiring request #HR-1043 · Juan Dela Cruz",
-    paymentStatus: "Not applicable",
-    credits: -5,
-    balance: 90,
-    receipt: false,
-  },
-  {
-    id: 3,
-    date: "Nov 08, 15:20",
-    type: "Deduction",
-    description: "Hiring request #HR-1044 · Maria Reyes",
-    paymentStatus: "Not applicable",
-    credits: -5,
-    balance: 95,
-    receipt: false,
-  },
-  {
-    id: 4,
-    date: "Nov 09, 09:12",
-    type: "Refund",
-    description: "Refund · request #HR-1044 rejected",
-    paymentStatus: "Refunded",
-    credits: 5,
-    balance: 55,
-    receipt: false,
-  },
-  {
-    id: 5,
-    date: "Nov 09, 13:30",
-    type: "Deduction",
-    description: "Hiring request #HR-1046 · Pedro Santos",
-    paymentStatus: "Not applicable",
-    credits: -5,
-    balance: 50,
-    receipt: false,
-  },
+// Mock Data for Hiring transactions
+const MOCK_HIRING = [
+  { id: 1, title: "Hired Mang Benny (Plumbing)", amount: 500, date: "Oct 24, 2026", status: "completed" },
+  { id: 2, title: "Hired Mang Rolan (Aircon)", amount: 800, date: "Oct 20, 2026", status: "completed" },
+  { id: 3, title: "Hired Kuya Jun (Carpentry)", amount: 1200, date: "Oct 15, 2026", status: "completed" },
 ];
 
-const TABS = [
-  { key: "all", label: "All Transaction" },
-  { key: "purchase", label: "Purchase" },
-  { key: "hiring", label: "Hiring" },
-];
-
-const TYPE_STYLES = {
-  Purchase: "bg-emerald-50 text-emerald-700",
-  Deduction: "bg-amber-50 text-amber-700",
-  Refund: "bg-blue-50 text-blue-700",
-};
-
-const STATUS_STYLES = {
-  Successful: "text-emerald-600",
-  Refunded: "text-blue-600",
-  "Not applicable": "text-gray-400",
-};
-
-/* ---------- Main Component ---------- */
 export default function ClientTransactions() {
   const { user } = useAuth();
   const [tab, setTab] = useState("all");
@@ -137,18 +56,16 @@ export default function ClientTransactions() {
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-gray-800 to-gray-900 p-8 text-white shadow-xl">
-          <p className="mb-1 text-sm font-medium text-gray-400">
-            Available Credits
-          </p>
-          <h2 className="select-none text-4xl font-extrabold tracking-tight blur-sm">
-            140 Credits
-          </h2>
-          <div className="mt-8 flex w-fit items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-md">
-            <LockClosedIcon className="h-4 w-4" />
-            Locked
-          </div>
-        </div>
+                <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-gray-800 to-gray-900 p-8 text-white shadow-xl">
+                    <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/5 blur-2xl"></div>
+                    <p className="text-sm font-medium text-gray-400 mb-1">Available Credits</p>
+                    <h2 className="text-4xl font-extrabold tracking-tight blur-sm select-none">1,250 Credits</h2>
+                    
+                    <div className="mt-8 flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold w-fit backdrop-blur-md">
+                        <LockClosedIcon className="w-4 h-4" />
+                        Locked
+                    </div>
+                </div>
 
         <VerificationLock
           title="Credits & History"

@@ -1,16 +1,6 @@
-import React, { useMemo, useState } from "react";
-import {
-  MagnifyingGlassIcon,
-  PencilSquareIcon,
-  TrashIcon,
-  ChatBubbleBottomCenterTextIcon,
-  LockClosedIcon,
-  DocumentTextIcon,
-  ChartBarIcon,
-  CalendarDaysIcon,
-} from "@heroicons/react/24/outline";
-import { StarIcon as StarSolid } from "@heroicons/react/24/solid";
-import { useAuth } from "../../context/AuthContext";
+import React, { useState } from 'react';
+import { StarIcon, LockClosedIcon, ChatBubbleBottomCenterTextIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
+import { useAuth } from '../../context/AuthContext';
 
 /* ---------- Mock data (replace with API later) ---------- */
 const MOCK_GIVEN = [
