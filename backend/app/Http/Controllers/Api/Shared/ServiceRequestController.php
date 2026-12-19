@@ -24,7 +24,7 @@ class ServiceRequestController extends Controller
 
         $column = $role === 'jobseeker' ? 'jobseeker_id' : 'client_id';
 
-        $query = ServiceRequest::with(['client:id,name', 'jobseeker:id,name', 'service:id,name', 'events'])
+        $query = ServiceRequest::with(['client:id,name', 'jobseeker:id,name', 'service:id,name,duration,rate,rate_unit', 'events'])
             ->withCount('messages') // messages load on demand from /requests/{id}/messages
             ->latest();
 
@@ -35,13 +35,20 @@ class ServiceRequestController extends Controller
 
         $query->when($request->query('status'), fn ($q, $status) => $q->where('status', $status));
 
-        return $query->paginate(20);
+        $page = $query->paginate(20);
+        $page->getCollection()->each(fn (ServiceRequest $sr) => $this->present($sr, $user));
+
+        return $page;
     }
 
     public function show(Request $request, ServiceRequest $serviceRequest)
     {
         $this->authorizeParty($request->user(), $serviceRequest);
-        return $serviceRequest->load(['client', 'jobseeker', 'service', 'events', 'messages.sender']);
+
+        return $this->present(
+            $serviceRequest->load(['client', 'jobseeker', 'service', 'events', 'messages.sender']),
+            $request->user()
+        );
     }
 
     public function store(Request $request)
@@ -166,11 +173,13 @@ class ServiceRequestController extends Controller
     public function decline(Request $request, ServiceRequest $serviceRequest)
     {
         $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:80'],
+            'reason' => ['nullable', 'string', 'max:80'],   // the chosen chip
+            'note'   => ['nullable', 'string', 'max:500'],  // "Write your reason"
         ]);
 
         return $this->transition($request, $serviceRequest, 'declined', ['pending'], [
             'decline_reason' => $validated['reason'] ?? null,
+            'decline_note'   => $validated['note'] ?? null,
         ]);
     }
 
@@ -260,6 +269,35 @@ class ServiceRequestController extends Controller
 
             return $locked->fresh();
         });
+    }
+
+    /**
+     * Adds what the screens need: public photo URLs, a decoded subcategory list,
+     * and hides the client's phone number from the jobseeker until they accept.
+     */
+    private function present(ServiceRequest $sr, $viewer): ServiceRequest
+    {
+        $photos = $sr->photos;
+        if (is_string($photos)) {
+            $photos = json_decode($photos, true);
+        }
+
+        $subs = $sr->subcategories;
+        if (is_string($subs)) {
+            $subs = json_decode($subs, true);
+        }
+
+        $sr->setAttribute('photo_urls', array_map(
+            fn ($path) => asset('storage/' . ltrim($path, '/')),
+            array_values((array) $photos)
+        ));
+        $sr->setAttribute('subcategory_list', array_values((array) $subs));
+
+        if ($viewer->id === $sr->jobseeker_id && $sr->status === 'pending') {
+            $sr->setAttribute('contact_number', null);
+        }
+
+        return $sr;
     }
 
     private function authorizeParty($user, ServiceRequest $sr): void
