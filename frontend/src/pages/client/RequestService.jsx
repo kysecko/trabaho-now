@@ -355,7 +355,7 @@ export default function RequestService() {
         if (!sent) return;
 
         if (countdown <= 0) {
-            navigate("/client/bookings", { replace: true, state: { submitted: true } });
+            navigate("/client/hiring-requests", { replace: true, state: { submitted: true } });
             return;
         }
 
