@@ -14,34 +14,21 @@ import { useAuth } from "../../context/AuthContext";
 import { useVerificationStatus } from "../../hooks/useVerificationStatus";
 import Button from "../../components/ui/Button";
 import LockedState from "../../components/ui/dashboard/LockedState";
+import api from "../../api/client";
+import bookings from "../../api/bookings";
+import { normalizeRequest } from "../../lib/requests";
 
-// Adjust these to your real jobseeker routes
+// Matches your jobseeker routes file
 const ROUTES = {
-  posts: "/jobseeker/posts",
+  posts: "/jobseeker/services",
   requests: "/jobseeker/requests",
   calendar: "/jobseeker/calendar",
   settings: "/jobseeker/settings",
 };
 
-const daysFromNow = (n) => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + n);
-  return d;
-};
-
-/* Demo data. Pass real data through the props instead:
-   <JobseekerDashboard requests={[...]} stats={{ activePosts, activeRequests, completed }} /> */
-const DEMO_REQUESTS = [
-  { id: 1, client: "Jericho Cordesa", service: "Plumbing Repair", date: daysFromNow(2), photo: null },
-  { id: 2, client: "Michael Santos", service: "Aircon Cleaning", date: daysFromNow(5), photo: null },
-  { id: 3, client: "Ana Lim", service: "Electrical Wiring", date: daysFromNow(8), photo: null },
-];
-const DEMO_STATS = { activePosts: 3, activeRequests: 2, completed: 14 };
-const DEMO_UPCOMING = [
-  { id: 1, title: "Aircon Cleaning", when: "Today, 2:00 PM", tone: "bg-blue-50 text-blue-600" },
-  { id: 2, title: "Plumbing Repair", when: "Tomorrow, 9:00 AM", tone: "bg-green-50 text-green-600" },
-];
+const RECENT_LIMIT = 5;
+const UPCOMING_LIMIT = 3;
+const TONES = ["bg-blue-50 text-blue-600", "bg-green-50 text-green-600", "bg-amber-50 text-amber-600"];
 
 const STAT_ITEMS = [
   { key: "activePosts", label: "Active Job Post", Icon: BriefcaseIcon },
@@ -50,15 +37,27 @@ const STAT_ITEMS = [
   { key: "completed", label: "Completed Requests", Icon: CheckCircleIcon },
 ];
 
-const fmtDate = (value) =>
-  new Date(value).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
 const initials = (name = "") =>
-  name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+  String(name).trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 
-function Avatar({ name, photo }) {
-  if (photo) {
-    return <img src={photo} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />;
-  }
+// "2026-12-29" -> "Tue, Dec 29" (built from parts so the timezone can't shift the day)
+const fmtDate = (key) => {
+  const [y, m, d] = String(key).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric" });
+};
+
+// "Today, 2:00 PM" / "Tomorrow, 9:00 AM" / "Tue, Dec 29 · 8:30 AM"
+const whenLabel = (iso) => {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((startOf(d) - startOf(new Date())) / 86400000);
+  if (diffDays === 0) return `Today, ${time}`;
+  if (diffDays === 1) return `Tomorrow, ${time}`;
+  return `${d.toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric" })} · ${time}`;
+};
+
+function Avatar({ name }) {
   return (
     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-soft text-lg font-bold text-primary">
       {initials(name)}
@@ -66,15 +65,17 @@ function Avatar({ name, photo }) {
   );
 }
 
-function RequestRow({ request: r, confirming, onReview, onAskDecline, onCancelDecline, onConfirmDecline }) {
+function RequestRow({ request: r, confirming, busy, onReview, onAskDecline, onCancelDecline, onConfirmDecline }) {
   return (
     <article className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex min-w-0 items-center gap-4">
-        <Avatar name={r.client} photo={r.photo} />
+        <Avatar name={r.client} />
         <div className="min-w-0">
-          <h3 className="truncate text-lg font-bold text-navy">{r.service}</h3>
+          <h3 className="truncate text-lg font-bold text-navy">{r.job}</h3>
           <p className="text-xs text-muted">Client: {r.client}</p>
-          <p className="text-xs text-muted">Requested for {fmtDate(r.date)}</p>
+          <p className="text-xs text-muted">
+            Requested for {fmtDate(r.date)} · {r.time}
+          </p>
         </div>
       </div>
 
@@ -84,16 +85,18 @@ function RequestRow({ request: r, confirming, onReview, onAskDecline, onCancelDe
           <button
             type="button"
             onClick={onCancelDecline}
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+            disabled={busy}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
           >
             Keep
           </button>
           <button
             type="button"
             onClick={onConfirmDecline}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700"
+            disabled={busy}
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-60"
           >
-            Yes, decline
+            {busy ? "Declining..." : "Yes, decline"}
           </button>
         </div>
       ) : (
@@ -112,28 +115,92 @@ function RequestRow({ request: r, confirming, onReview, onAskDecline, onCancelDe
   );
 }
 
-export default function JobseekerDashboard({
-  requests: initialRequests = null,
-  stats: statsOverride = null,
-  upcoming = DEMO_UPCOMING,
-  profile = { percent: 80, done: 4, total: 5 },
-  onDecline,
-}) {
+export default function JobseekerDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { isVerified } = useVerificationStatus();
 
-  const [requests, setRequests] = useState(() => initialRequests ?? DEMO_REQUESTS);
+  const [requests, setRequests] = useState([]);
+  const [profile, setProfile] = useState(null); // own public profile: services, availability, photo...
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+
   const [confirmId, setConfirmId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const stats = useMemo(
-    () => ({ ...DEMO_STATS, ...statsOverride, pending: requests.length }),
-    [statsOverride, requests.length]
+  // Real requests + the provider's own profile (for services count & profile strength)
+  useEffect(() => {
+    if (!user?.id) return;
+    let ignore = false;
+
+    (async () => {
+      try {
+        setLoading(true);
+        setLoadError(null);
+
+        const [list, own] = await Promise.all([
+          bookings.list(),
+          api.get(`/public/jobseekers/${user.id}`).catch(() => null), // not public yet = fine
+        ]);
+        if (ignore) return;
+
+        const rows = Array.isArray(list) ? list : list?.data ?? [];
+        setRequests(rows.map(normalizeRequest));
+        setProfile(own?.data ?? null);
+      } catch (e) {
+        if (!ignore) setLoadError(e.message || "Couldn't load your requests.");
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    })();
+
+    return () => { ignore = true; };
+  }, [user?.id]);
+
+  const pendingList = useMemo(
+    () =>
+      requests
+        .filter((r) => r.status === "pending")
+        .sort((a, b) => a.receivedMinsAgo - b.receivedMinsAgo) // newest first
+        .slice(0, RECENT_LIMIT),
+    [requests]
   );
+
+  const stats = useMemo(
+    () => ({
+      activePosts: profile?.services?.length ?? 0,
+      activeRequests: requests.filter((r) => ["accepted", "in_progress"].includes(r.status)).length,
+      pending: requests.filter((r) => r.status === "pending").length,
+      completed: requests.filter((r) => r.status === "completed").length,
+    }),
+    [requests, profile]
+  );
+
+  const upcoming = useMemo(() => {
+    const now = Date.now();
+    return requests
+      .filter((r) => r.status === "accepted" && r.scheduled_at && new Date(r.scheduled_at).getTime() >= now)
+      .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))
+      .slice(0, UPCOMING_LIMIT)
+      .map((r, i) => ({ id: r.id, title: r.job, when: whenLabel(r.scheduled_at), tone: TONES[i % TONES.length] }));
+  }, [requests]);
+
+  const strength = useMemo(() => {
+    const steps = [
+      !!profile?.photo_url,
+      !!profile?.about,
+      !!profile?.experience,
+      !!profile?.barangay,
+      (profile?.services?.length ?? 0) > 0,
+      (profile?.availability?.length ?? 0) > 0,
+    ];
+    const done = steps.filter(Boolean).length;
+    return { done, total: steps.length, percent: Math.round((done / steps.length) * 100) };
+  }, [profile]);
 
   if (!isVerified) {
     return (
@@ -147,13 +214,24 @@ export default function JobseekerDashboard({
 
   const firstName = user?.name?.split(" ")[0] || "there";
 
-  const decline = (r) => {
-    setRequests((list) => list.filter((x) => x.id !== r.id));
-    setConfirmId(null);
-    onDecline?.(r);
-    setToast("Request declined.");
+  const showToast = (msg) => {
+    setToast(msg);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 2600);
+  };
+
+  const decline = async (r) => {
+    try {
+      setBusyId(r.id);
+      await bookings.decline(r.id, {});
+      setRequests((list) => list.map((x) => (x.id === r.id ? { ...x, status: "declined" } : x)));
+      setConfirmId(null);
+      showToast("Request declined.");
+    } catch (e) {
+      showToast(e.message || "Could not decline the request.");
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -184,7 +262,7 @@ export default function JobseekerDashboard({
             </span>
             <div>
               <p className="text-xs text-muted">{label}</p>
-              <p className="text-2xl font-extrabold text-navy">{stats[key]}</p>
+              <p className="text-2xl font-extrabold text-navy">{loading ? "–" : stats[key]}</p>
             </div>
           </div>
         ))}
@@ -207,7 +285,17 @@ export default function JobseekerDashboard({
             </button>
           </div>
 
-          {requests.length === 0 ? (
+          {loadError && (
+            <div className="mb-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {loadError}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-muted">
+              Loading…
+            </div>
+          ) : pendingList.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
               <InboxIcon className="mx-auto h-12 w-12 text-gray-300" />
               <p className="mt-3 font-bold text-navy">You’re all caught up</p>
@@ -215,11 +303,12 @@ export default function JobseekerDashboard({
             </div>
           ) : (
             <div className="space-y-3">
-              {requests.map((r) => (
+              {pendingList.map((r) => (
                 <RequestRow
                   key={r.id}
                   request={r}
                   confirming={confirmId === r.id}
+                  busy={busyId === r.id}
                   onReview={() => navigate(ROUTES.requests)}
                   onAskDecline={() => setConfirmId(r.id)}
                   onCancelDecline={() => setConfirmId(null)}
@@ -273,11 +362,17 @@ export default function JobseekerDashboard({
             </div>
             <p className="mt-3 text-sm text-gray-300">Complete your profile to rank higher in client searches.</p>
             <div className="mt-4 flex justify-between text-sm font-bold">
-              <span>{profile.percent}% complete</span>
-              <span>{profile.done}/{profile.total} steps</span>
+              <span>{strength.percent}% complete</span>
+              <span>{strength.done}/{strength.total} steps</span>
             </div>
-            <div className="mt-2 h-2 w-full rounded-full bg-white/20" role="progressbar" aria-valuenow={profile.percent} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-2 rounded-full bg-primary" style={{ width: `${profile.percent}%` }} />
+            <div
+              className="mt-2 h-2 w-full rounded-full bg-white/20"
+              role="progressbar"
+              aria-valuenow={strength.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div className="h-2 rounded-full bg-primary" style={{ width: `${strength.percent}%` }} />
             </div>
             <button
               type="button"
