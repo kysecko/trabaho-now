@@ -148,6 +148,7 @@ class ServiceRequestController extends Controller
             // Optional photos. Stored on the private disk and served through a signed
             // route (see photo() below), so no `storage:link` symlink is needed.
             if ($request->hasFile('photos')) {
+                $disk  = config('filesystems.request_photos_disk', 'local');
                 $paths = [];
                 foreach ($request->file('photos') as $file) {
                     $paths[] = $file->store("service-requests/{$sr->id}", 'local');
