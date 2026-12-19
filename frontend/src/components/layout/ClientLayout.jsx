@@ -26,7 +26,7 @@ export default function ClientLayout() {
   const clientLinks = [
     { to: "/client/dashboard", label: "Dashboard", icon: Squares2X2Icon, activeIcon: Squares2X2Solid, end: true },
     { to: "/client/search", label: "Find Jobseekers", icon: MagnifyingGlassIcon, activeIcon: MagnifyingGlassSolid },
-    { to: "/client/bookings", label: "Hiring Requests", icon: BriefcaseIcon, activeIcon: BriefcaseSolid },
+    { to: "/client/hiring-requests", label: "Hiring Requests", icon: BriefcaseIcon, activeIcon: BriefcaseSolid },
     { to: "/client/transactions", label: "Transactions", icon: CreditCardIcon, activeIcon: CreditCardSolid },
     { to: "/client/reviews", label: "Reviews", icon: StarIcon, activeIcon: StarSolid },
     { to: "/client/help", label: "Help & Support", icon: QuestionMarkCircleIcon, activeIcon: QuestionMarkCircleSolid },
