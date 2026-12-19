@@ -10,6 +10,8 @@ use App\Models\ServiceRequest;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -143,11 +145,12 @@ class ServiceRequestController extends Controller
                 'status'         => 'pending',
             ])->save();
 
-            // Optional photos (public disk: run `php artisan storage:link` once)
+            // Optional photos. Stored on the private disk and served through a signed
+            // route (see photo() below), so no `storage:link` symlink is needed.
             if ($request->hasFile('photos')) {
                 $paths = [];
                 foreach ($request->file('photos') as $file) {
-                    $paths[] = $file->store("service-requests/{$sr->id}", 'public');
+                    $paths[] = $file->store("service-requests/{$sr->id}", 'local');
                 }
                 $sr->forceFill(['photos' => $paths])->save();
             }
@@ -272,6 +275,30 @@ class ServiceRequestController extends Controller
     }
 
     /**
+     * GET /requests/{serviceRequest}/photos/{index}  (signed URL, no login header needed)
+     * Streams one of the client's photos. Reads the private disk first, then the old
+     * public disk, so photos uploaded before this change still show.
+     */
+    public function photo(ServiceRequest $serviceRequest, int $index)
+    {
+        $photos = $serviceRequest->photos;
+        if (is_string($photos)) {
+            $photos = json_decode($photos, true);
+        }
+
+        $path = array_values((array) $photos)[$index] ?? null;
+        abort_unless($path, 404);
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                return Storage::disk($disk)->response($path);
+            }
+        }
+
+        abort(404);
+    }
+
+    /**
      * Adds what the screens need: public photo URLs, a decoded subcategory list,
      * and hides the client's phone number from the jobseeker until they accept.
      */
@@ -287,10 +314,16 @@ class ServiceRequestController extends Controller
             $subs = json_decode($subs, true);
         }
 
-        $sr->setAttribute('photo_urls', array_map(
-            fn ($path) => asset('storage/' . ltrim($path, '/')),
-            array_values((array) $photos)
-        ));
+        // Short-lived signed links: work in <img src> without a login header
+        $urls = [];
+        foreach (array_values((array) $photos) as $i => $path) {
+            $urls[] = URL::temporarySignedRoute(
+                'requests.photo',
+                now()->addHours(2),
+                ['serviceRequest' => $sr->id, 'index' => $i]
+            );
+        }
+        $sr->setAttribute('photo_urls', $urls);
         $sr->setAttribute('subcategory_list', array_values((array) $subs));
 
         if ($viewer->id === $sr->jobseeker_id && $sr->status === 'pending') {
