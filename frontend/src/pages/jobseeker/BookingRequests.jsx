@@ -21,6 +21,7 @@ import PhotoLightbox from "../../components/ui/jobseeker/PhotoLightbox";
 const TABS = [
   { key: "pending", label: "Pending" },
   { key: "accepted", label: "Accepted" },
+  { key: "completed", label: "Completed" },
   { key: "declined", label: "Declined" },
   { key: "cancelled", label: "Cancelled" },
 ];
@@ -42,6 +43,7 @@ const SORT_FNS = {
 const EMPTY = {
   pending: ["You're all caught up", "New requests from clients will show up here."],
   accepted: ["No accepted jobs yet", "Jobs you accept will be listed here."],
+  completed: ["No completed jobs yet", "Jobs you mark as completed will show up here."],
   declined: ["No declined requests", "Requests you decline will be listed here."],
   cancelled: ["No cancelled jobs", "Jobs you cancel will be listed here."],
 };
@@ -60,13 +62,12 @@ export default function BookingRequests({ initialRequests = null }) {
   const [tab, setTab] = useState("pending");
   const [sort, setSort] = useState("urgent");
 
-  // Screens / modals
   const [detailsFor, setDetailsFor] = useState(null);
   const [profileFor, setProfileFor] = useState(null);
   const [reportingFor, setReportingFor] = useState(null);
   const [declining, setDeclining] = useState(null);
   const [cancelling, setCancelling] = useState(null);
-  const [lightbox, setLightbox] = useState(null); // { photos, index }
+  const [lightbox, setLightbox] = useState(null);
   const [chatId, setChatId] = useState(null);
 
   const [busy, setBusy] = useState(false);
@@ -104,6 +105,7 @@ export default function BookingRequests({ initialRequests = null }) {
     () => ({
       pending: requests.filter((r) => r.status === "pending").length,
       accepted: requests.filter((r) => r.status === "accepted").length,
+      completed: requests.filter((r) => r.status === "completed").length,
       declined: requests.filter((r) => r.status === "declined").length,
       cancelled: requests.filter((r) => r.status === "cancelled").length,
     }),
@@ -115,7 +117,6 @@ export default function BookingRequests({ initialRequests = null }) {
     [requests, tab, sort]
   );
 
-  /* ---------- Locked state ---------- */
   if (!isVerified) {
     return (
       <LockedState
@@ -185,9 +186,23 @@ export default function BookingRequests({ initialRequests = null }) {
     }
   }
 
+  async function markCompleted(r) {
+    try {
+      setBusy(true);
+      await bookings.complete(r.id);
+      setStatus(r.id, "completed");
+      showToast("Job marked as completed.");
+      // Optional: switch to Completed tab so the user sees it move
+      setTab("completed");
+    } catch (e) {
+      showToast(e.message || "Could not mark as completed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const empty = EMPTY[tab];
 
-  /* ---------- Render ---------- */
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -249,14 +264,12 @@ export default function BookingRequests({ initialRequests = null }) {
         ))}
       </div>
 
-      {/* Error */}
       {loadError && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {loadError}
         </div>
       )}
 
-      {/* Content */}
       {loading ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-muted">
           Loading…
@@ -273,19 +286,21 @@ export default function BookingRequests({ initialRequests = null }) {
             <RequestCard
               key={r.id}
               request={r}
+              busy={busy}
               onViewProfile={setProfileFor}
               onViewDetails={setDetailsFor}
               onCheckAccept={setProfileFor}
               onDecline={setDeclining}
               onCancel={setCancelling}
               onMessage={(row) => setChatId(row.id)}
+              onComplete={markCompleted}
               onOpenPhoto={openPhoto}
             />
           ))}
         </div>
       )}
 
-      {/* ---------- Modals ---------- */}
+      {/* Modals */}
       {detailsFor && (
         <RequestDetailsModal
           request={detailsFor}
@@ -350,7 +365,6 @@ export default function BookingRequests({ initialRequests = null }) {
         />
       )}
 
-      {/* Toast */}
       {toast && (
         <div
           role="status"

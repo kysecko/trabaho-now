@@ -9,7 +9,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useVerificationStatus } from "../../hooks/useVerificationStatus";
 import LockedState from "../../components/ui/dashboard/LockedState";
-import ModalShell from "../../components/ui/dashboard/ModalShell";
+import ModalShell from "../../components/ui/jobseeker/ModalShell";
 import myServices from "../../api/myServices";
 
 /* Same categories as the tags on Find Jobseekers, so client filters match.
