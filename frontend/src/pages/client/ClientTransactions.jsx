@@ -161,7 +161,7 @@ export default function ClientTransactions() {
         </div>
 
         {/* Locked Credits Card */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-gray-800 to-gray-900 p-8 text-white shadow-xl">
+        <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-gray-800 to-gray-900 p-8 text-white shadow-xl">
 
           <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/5 blur-2xl" />
 
@@ -308,7 +308,7 @@ export default function ClientTransactions() {
         {/* TRANSACTION TABLE */}
         <div className="overflow-x-auto">
 
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-180 text-left text-sm">
 
             <thead>
 

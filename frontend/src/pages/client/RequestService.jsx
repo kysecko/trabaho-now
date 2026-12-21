@@ -43,7 +43,7 @@ const getSubcategories = (service) => {
     if (Array.isArray(service?.subcategories) && service.subcategories.length > 0) {
         return service.subcategories;
     }
-    const name = (service?.name ?? "").toLowerCase();
+    const name = `${service?.name ?? ""} ${service?.category ?? ""}`.toLowerCase();
     const key = Object.keys(SUBCATEGORIES).find((k) => name.includes(k));
     return key ? SUBCATEGORIES[key] : [];
 };
@@ -355,7 +355,7 @@ export default function RequestService() {
         if (!sent) return;
 
         if (countdown <= 0) {
-            navigate("/client/hiring-requests", { replace: true, state: { submitted: true } });
+            navigate("/client/bookings", { replace: true, state: { submitted: true } });
             return;
         }
 
@@ -979,7 +979,7 @@ export default function RequestService() {
 
                         <button
                             type="button"
-                            onClick={() => navigate("/client/hiring-requests", { replace: true, state: { submitted: true } })}
+                            onClick={() => navigate("/client/bookings", { replace: true, state: { submitted: true } })}
                             className="mt-5 w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
                         >
                             View my hiring requests
