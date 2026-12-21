@@ -4,10 +4,8 @@ import { MagnifyingGlassIcon, AdjustmentsHorizontalIcon, MapPinIcon } from "@her
 
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/client";
-import Button from "../../components/ui/Button";
-import Field from "../../components/ui/Field";
 import VerifyRequiredModal from "../../components/ui/VerifyRequiredModal";
-import JobseekerCard from "../../components/ui/dashboard/JobseekerCard"; // adjust path to where you put the card
+import JobseekerCard from "../../components/ui/dashboard/JobseekerCard"; 
 
 const TAGS = [
     "All Jobs",
