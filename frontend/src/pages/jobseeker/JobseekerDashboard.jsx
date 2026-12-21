@@ -14,6 +14,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useVerificationStatus } from "../../hooks/useVerificationStatus";
 import Button from "../../components/ui/Button";
 import LockedState from "../../components/ui/dashboard/LockedState";
+import DeclineModal from "../../components/ui/jobseeker/DeclineModal";
 import api from "../../api/client";
 import bookings from "../../api/bookings";
 import { normalizeRequest } from "../../lib/requests";
@@ -65,7 +66,7 @@ function Avatar({ name }) {
   );
 }
 
-function RequestRow({ request: r, confirming, busy, onReview, onAskDecline, onCancelDecline, onConfirmDecline }) {
+function RequestRow({ request: r, onReview, onDecline }) {
   return (
     <article className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex min-w-0 items-center gap-4">
@@ -79,38 +80,16 @@ function RequestRow({ request: r, confirming, busy, onReview, onAskDecline, onCa
         </div>
       </div>
 
-      {confirming ? (
-        <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-          <span className="text-sm font-semibold text-gray-700">Decline this request?</span>
-          <button
-            type="button"
-            onClick={onCancelDecline}
-            disabled={busy}
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
-          >
-            Keep
-          </button>
-          <button
-            type="button"
-            onClick={onConfirmDecline}
-            disabled={busy}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-60"
-          >
-            {busy ? "Declining..." : "Yes, decline"}
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-3 sm:justify-end">
-          <Button size="sm" onClick={onReview}>Review Request</Button>
-          <button
-            type="button"
-            onClick={onAskDecline}
-            className="rounded-lg border border-red-500 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-          >
-            Decline Request
-          </button>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-3 sm:justify-end">
+        <Button size="sm" onClick={onReview}>Review Request</Button>
+        <button
+          type="button"
+          onClick={onDecline}
+          className="rounded-lg border border-red-500 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+        >
+          Decline Request
+        </button>
+      </div>
     </article>
   );
 }
@@ -125,8 +104,8 @@ export default function JobseekerDashboard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
 
-  const [confirmId, setConfirmId] = useState(null);
-  const [busyId, setBusyId] = useState(null);
+  const [declining, setDeclining] = useState(null); // the request shown in the decline modal
+  const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
 
@@ -220,17 +199,21 @@ export default function JobseekerDashboard() {
     toastTimer.current = setTimeout(() => setToast(""), 2600);
   };
 
-  const decline = async (r) => {
+  const confirmDecline = async (r, { reason, note }) => {
     try {
-      setBusyId(r.id);
-      await bookings.decline(r.id, {});
-      setRequests((list) => list.map((x) => (x.id === r.id ? { ...x, status: "declined" } : x)));
-      setConfirmId(null);
+      setBusy(true);
+      await bookings.decline(r.id, { reason, note: note || null });
+      setRequests((list) =>
+        list.map((x) =>
+          x.id === r.id ? { ...x, status: "declined", reason: note ? `${reason} – ${note}` : reason } : x
+        )
+      );
+      setDeclining(null);
       showToast("Request declined.");
     } catch (e) {
       showToast(e.message || "Could not decline the request.");
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   };
 
@@ -307,12 +290,8 @@ export default function JobseekerDashboard() {
                 <RequestRow
                   key={r.id}
                   request={r}
-                  confirming={confirmId === r.id}
-                  busy={busyId === r.id}
                   onReview={() => navigate(ROUTES.requests)}
-                  onAskDecline={() => setConfirmId(r.id)}
-                  onCancelDecline={() => setConfirmId(null)}
-                  onConfirmDecline={() => decline(r)}
+                  onDecline={() => setDeclining(r)}
                 />
               ))}
             </div>
@@ -385,9 +364,18 @@ export default function JobseekerDashboard() {
         </div>
       </div>
 
+      {declining && (
+        <DeclineModal
+          request={declining}
+          busy={busy}
+          onClose={() => setDeclining(null)}
+          onConfirm={confirmDecline}
+        />
+      )}
+
       <div
         role="status"
-        className={`pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-opacity ${
+        className={`pointer-events-none fixed bottom-6 left-1/2 z-90 -translate-x-1/2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-opacity ${
           toast ? "opacity-100" : "opacity-0"
         }`}
       >
