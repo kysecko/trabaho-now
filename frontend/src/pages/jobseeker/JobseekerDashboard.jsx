@@ -262,7 +262,7 @@ export default function JobseekerDashboard() {
             <button
               type="button"
               onClick={() => navigate(ROUTES.requests)}
-              className="shrink-0 text-sm font-semibold text-primary hover:underline"
+              className="shrink-0 text-sm font-semibold cursor-pointer text-primary hover:underline"
             >
               Visit All
             </button>

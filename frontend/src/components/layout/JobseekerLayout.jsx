@@ -1,30 +1,31 @@
 import ShellLayout from "./ShellLayout";
-import { 
-  Squares2X2Icon, 
-  DocumentTextIcon, 
-  InboxArrowDownIcon, 
-  CalendarIcon, 
+import {
+  Squares2X2Icon,
+  DocumentTextIcon,
+  InboxArrowDownIcon,
+  CalendarIcon,
   BanknotesIcon,
-  StarIcon, 
-  QuestionMarkCircleIcon 
+  StarIcon,
+  QuestionMarkCircleIcon
 } from "@heroicons/react/24/outline";
-import { 
-  Squares2X2Icon as Squares2X2Solid, 
-  DocumentTextIcon as DocumentTextSolid, 
-  InboxArrowDownIcon as InboxArrowDownSolid, 
-  CalendarIcon as CalendarSolid, 
+import {
+  Squares2X2Icon as Squares2X2Solid,
+  DocumentTextIcon as DocumentTextSolid,
+  InboxArrowDownIcon as InboxArrowDownSolid,
+  CalendarIcon as CalendarSolid,
   BanknotesIcon as BanknotesSolid,
-  StarIcon as StarSolid, 
-  QuestionMarkCircleIcon as QuestionMarkCircleSolid 
+  StarIcon as StarSolid,
+  QuestionMarkCircleIcon as QuestionMarkCircleSolid
 } from "@heroicons/react/24/solid";
-  
+
 export default function JobseekerLayout() {
   const jobseekerLinks = [
+
     { to: "/jobseeker/dashboard", label: "Dashboard", icon: Squares2X2Icon, activeIcon: Squares2X2Solid, end: true },
     { to: "/jobseeker/services", label: "My Job Post", icon: DocumentTextIcon, activeIcon: DocumentTextSolid },
     { to: "/jobseeker/requests", label: "Booking Requests", icon: InboxArrowDownIcon, activeIcon: InboxArrowDownSolid },
-    {to: "/jobseeker/transactions", label: "Transactions", icon: BanknotesIcon, activeIcon: BanknotesSolid },
-    { to: "/jobseeker/calendar", label: "Calendar", icon: CalendarIcon, activeIcon: CalendarSolid },
+    { to: "/jobseeker/calendar", label: "My Calendar", icon: CalendarIcon, activeIcon: CalendarSolid },
+    { to: "/jobseeker/transactions", label: "Transactions", icon: BanknotesIcon, activeIcon: BanknotesSolid },
     { to: "/jobseeker/reviews", label: "Reviews", icon: StarIcon, activeIcon: StarSolid },
     { to: "/jobseeker/help", label: "Help & Support", icon: QuestionMarkCircleIcon, activeIcon: QuestionMarkCircleSolid },
   ];
