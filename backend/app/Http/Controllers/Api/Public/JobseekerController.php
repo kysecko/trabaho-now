@@ -46,13 +46,17 @@ class JobseekerController extends Controller
                 $w->where('name', 'ilike', "%{$search}%")
                     ->orWhereHas('services', fn($s) => $s
                         ->where('is_active', true)
-                        ->where('name', 'ilike', "%{$search}%"));
+                        ->where(fn($m) => $m
+                            ->where('name', 'ilike', "%{$search}%")
+                            ->orWhere('category', 'ilike', "%{$search}%")));
             }))
 
             // Category tag (partial match, so "Cleaning" matches "Aircon Cleaning")
             ->when($service !== '', fn($q) => $q->whereHas('services', fn($s) => $s
                 ->where('is_active', true)
-                ->where('name', 'ilike', "%{$service}%")))
+                ->where(fn($m) => $m
+                    ->where('name', 'ilike', "%{$service}%")
+                    ->orWhere('category', 'ilike', "%{$service}%"))))
 
             ->when($request->query('barangay'), fn($q, $b) =>
                 $q->whereHas('jobseekerProfile', fn($p) => $p->where('barangay', $b)))

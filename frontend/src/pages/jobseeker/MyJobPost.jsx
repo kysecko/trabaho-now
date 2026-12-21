@@ -1,54 +1,101 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   WrenchScrewdriverIcon,
   PlusIcon,
   EyeIcon,
   PencilSquareIcon,
   TrashIcon,
-  XMarkIcon,
+  ClockIcon,
 } from "@heroicons/react/24/outline";
 import { useVerificationStatus } from "../../hooks/useVerificationStatus";
 import LockedState from "../../components/ui/dashboard/LockedState";
+import ModalShell from "../../components/ui/dashboard/ModalShell";
+import myServices from "../../api/myServices";
 
-/* Same service list the clients filter by on Find Jobseekers */
-const CATEGORIES = [
-  "Plumber",
-  "Electrician",
-  "Home Cleaning",
+/* Same categories as the tags on Find Jobseekers, so client filters match.
+   The API sends the official list; this is only a fallback. */
+const FALLBACK_CATEGORIES = [
+  "Laundry & Cleaning",
+  "Cooking & Food",
+  "Plumbing",
+  "Electrical",
+  "Aircon & Appliance",
+  "Welding & Metal",
   "Carpentry",
-  "Aircon service",
-  "Painting",
-  "Appliance repair",
+  "Construction",
   "Gardening",
+  "Moving & Labor",
+  "Computer & IT",
+  "Events & Party",
 ];
 
 const RATE_UNITS = [
   { value: "job", label: "per job" },
+  { value: "call", label: "per call" },
   { value: "hour", label: "per hour" },
   { value: "day", label: "per day" },
 ];
 
 const MAX_DESC = 300;
 
-const DEMO_SERVICES = [
-  { id: 1, title: "Aircon Cleaning & Repair", category: "Aircon service", description: "Split-type and window units. Cleaning, freon refill, and repair. I bring my own tools.", rate: 800, rateUnit: "job", views: 128, requests: 14 },
-  { id: 2, title: "General Carpentry", category: "Carpentry", description: "Cabinets, doors, shelves, and furniture repair.", rate: 500, rateUnit: "hour", views: 64, requests: 5 },
-  { id: 3, title: "House Painting", category: "Painting", description: "", rate: 1500, rateUnit: "day", views: 0, requests: 0 },
-];
-
-const EMPTY_FORM = { title: "", category: "", description: "", rate: "", rateUnit: "job" };
+const EMPTY_FORM = {
+  title: "",
+  category: "",
+  description: "",
+  rate: "",
+  rateUnit: "job",
+  duration: "",
+  includes: "",
+  active: true,
+};
 
 const peso = (n) => `₱${Number(n).toLocaleString("en-PH")}`;
 const unitLabel = (u) => RATE_UNITS.find((r) => r.value === u)?.label ?? `per ${u}`;
 
+/* API <-> form shape */
+const fromApi = (s) => ({
+  id: s.id,
+  title: s.title ?? "",
+  category: s.category ?? "",
+  description: s.description ?? "",
+  rate: s.rate,
+  rateUnit: s.rate_unit ?? "job",
+  duration: s.duration ?? "",
+  includes: s.includes ?? "",
+  active: s.is_active !== false,
+  requests: s.requests_count ?? 0,
+  completed: s.completed_count ?? 0,
+});
+
+const toApi = (f) => ({
+  title: f.title.trim(),
+  category: f.category,
+  description: f.description.trim() || null,
+  rate: Number(f.rate),
+  rate_unit: f.rateUnit,
+  duration: f.duration.trim() || null,
+  includes: f.includes.trim() || null,
+  is_active: f.active,
+});
+
+/* Laravel validation errors -> { field: "message" } in the form's field names */
+const API_TO_FORM = { rate_unit: "rateUnit", is_active: "active" };
+const mapErrors = (errors = {}) =>
+  Object.fromEntries(
+    Object.entries(errors).map(([key, msgs]) => [API_TO_FORM[key] ?? key, Array.isArray(msgs) ? msgs[0] : msgs])
+  );
+
 /* ---------------------------- service card --------------------------- */
 function ServiceCard({ service: s, onEdit, onView }) {
   return (
-    <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <article className={`rounded-2xl border bg-white p-5 shadow-sm ${s.active ? "border-gray-200" : "border-dashed border-gray-300"}`}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="truncate text-lg font-bold text-navy">{s.title}</h3>
           <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">{s.category}</span>
+          {!s.active && (
+            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-bold text-gray-500">Hidden from clients</span>
+          )}
         </div>
         <p className={`mt-1 line-clamp-2 text-sm ${s.description ? "text-gray-600" : "italic text-muted"}`}>
           {s.description || "No description yet. Add one so clients know what to expect."}
@@ -60,14 +107,19 @@ function ServiceCard({ service: s, onEdit, onView }) {
           <p className="text-xl font-extrabold text-navy">
             {peso(s.rate)} <span className="text-sm font-medium text-muted">{unitLabel(s.rateUnit)}</span>
           </p>
+          {s.duration && (
+            <p className="inline-flex items-center gap-1 text-sm text-gray-600">
+              <ClockIcon className="h-4 w-4 text-muted" /> {s.duration}
+            </p>
+          )}
           <dl className="flex gap-5 text-sm">
-            <div>
-              <dt className="text-xs text-muted">Views</dt>
-              <dd className="font-bold text-navy">{s.views}</dd>
-            </div>
             <div>
               <dt className="text-xs text-muted">Requests</dt>
               <dd className="font-bold text-navy">{s.requests}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Completed</dt>
+              <dd className="font-bold text-navy">{s.completed}</dd>
             </div>
           </dl>
         </div>
@@ -92,25 +144,59 @@ function ServiceCard({ service: s, onEdit, onView }) {
   );
 }
 
+/* ----------------------------- preview ------------------------------- */
+function PreviewModal({ service: s, onClose }) {
+  return (
+    <ModalShell
+      onClose={onClose}
+      title="How clients see this service"
+      subtitle="This is shown on your profile and when clients request you."
+      footer={
+        <div className="flex justify-end">
+          <button type="button" onClick={onClose} className="rounded-xl bg-primary px-8 py-2.5 text-sm font-bold text-white transition hover:bg-primary-hover">
+            Close
+          </button>
+        </div>
+      }
+    >
+      <div className="mt-2 rounded-xl border border-gray-200 p-4">
+        <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">{s.category}</span>
+        <div className="mt-3 flex items-start justify-between gap-2">
+          <h3 className="font-bold text-navy">{s.title}</h3>
+          <span className="shrink-0 font-bold text-primary">{peso(s.rate)}</span>
+        </div>
+        {s.description && <p className="mt-2 text-xs leading-relaxed text-gray-500">{s.description}</p>}
+        <div className="mt-3 flex flex-wrap gap-2 text-xs text-gray-500">
+          <span className="rounded-md border border-gray-200 px-2 py-0.5">{unitLabel(s.rateUnit)}</span>
+          {s.duration && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5">
+              <ClockIcon className="h-3 w-3" /> {s.duration}
+            </span>
+          )}
+        </div>
+        {s.includes && (
+          <p className="mt-3 text-xs text-gray-600">
+            <span className="font-semibold text-navy">Includes:</span> {s.includes}
+          </p>
+        )}
+      </div>
+      {!s.active && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+          This service is hidden, so clients can't see it right now.
+        </p>
+      )}
+    </ModalShell>
+  );
+}
+
 /* ---------------------------- add / edit ----------------------------- */
-function ServiceModal({ service, onClose, onSave, onDelete }) {
+function ServiceModal({ service, categories, onClose, onSave, onDelete }) {
   const editing = Boolean(service);
   const [form, setForm] = useState(() => (service ? { ...service, rate: String(service.rate) } : EMPTY_FORM));
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    ref.current?.focus();
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
 
   const set = (field, value) => {
     setForm((f) => ({ ...f, [field]: value }));
@@ -127,50 +213,65 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
     return Object.keys(e).length === 0;
   };
 
+  // Runs a save/delete call and shows the server's messages if it fails
+  const run = async (action) => {
+    try {
+      setSaving(true);
+      setFormError(null);
+      await action();
+    } catch (err) {
+      const fieldErrors = mapErrors(err?.errors);
+      setErrors(fieldErrors);
+      if (Object.keys(fieldErrors).length === 0) {
+        setFormError(err?.message || "Something went wrong. Please try again.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const submit = (ev) => {
     ev.preventDefault();
     if (!validate()) return;
-    onSave({
-      ...form,
-      title: form.title.trim(),
-      description: form.description.trim(),
-      rate: Number(form.rate),
-    });
+    run(() => onSave(form));
   };
 
   const field =
     "w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-gray-800 focus-visible:outline-2 focus-visible:outline-primary";
   const border = (name) => (errors[name] ? "border-red-400" : "border-gray-300");
   const label = "mb-1 block text-sm font-semibold text-navy";
+  const err = (name) =>
+    errors[name] ? <p className="mt-1 text-xs font-semibold text-red-600">{errors[name]}</p> : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <form
-        ref={ref}
-        tabIndex={-1}
-        onSubmit={submit}
-        noValidate
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="service-title-heading"
-        className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl outline-none sm:rounded-2xl sm:p-6"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-4 top-4 rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
-        >
-          <XMarkIcon className="h-5 w-5" />
-        </button>
-
-        <h2 id="service-title-heading" className="text-xl font-bold text-navy">
-          {editing ? "Edit service" : "Add a service"}
-        </h2>
-        <p className="mt-1 text-sm text-muted">This is what clients see when they find you.</p>
-
-        <div className="mt-5">
+    <ModalShell
+      onClose={onClose}
+      maxWidth="max-w-xl"
+      title={editing ? "Edit service" : "Add a service"}
+      subtitle="This is what clients see when they find you."
+      footer={
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="flex-1 rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="service-form"
+            disabled={saving}
+            className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-white transition hover:bg-primary-hover disabled:opacity-60"
+          >
+            {saving ? "Saving..." : editing ? "Save changes" : "Add service"}
+          </button>
+        </div>
+      }
+    >
+      <form id="service-form" onSubmit={submit} noValidate className="mt-2">
+        <div>
           <label htmlFor="svc-title" className={label}>Service title</label>
           <input
             id="svc-title"
@@ -179,10 +280,9 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
             placeholder="e.g. Aircon cleaning and repair"
             maxLength={60}
             aria-invalid={Boolean(errors.title)}
-            aria-describedby={errors.title ? "svc-title-err" : undefined}
             className={`${field} ${border("title")}`}
           />
-          {errors.title && <p id="svc-title-err" className="mt-1 text-xs font-semibold text-red-600">{errors.title}</p>}
+          {err("title")}
         </div>
 
         <div className="mt-4">
@@ -192,15 +292,14 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
             value={form.category}
             onChange={(e) => set("category", e.target.value)}
             aria-invalid={Boolean(errors.category)}
-            aria-describedby={errors.category ? "svc-category-err" : undefined}
             className={`${field} ${border("category")}`}
           >
             <option value="">Select a category</option>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          {errors.category && <p id="svc-category-err" className="mt-1 text-xs font-semibold text-red-600">{errors.category}</p>}
+          {err("category")}
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
@@ -215,9 +314,9 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
               onChange={(e) => set("rate", e.target.value)}
               placeholder="800"
               aria-invalid={Boolean(errors.rate)}
-              aria-describedby={errors.rate ? "svc-rate-err" : undefined}
               className={`${field} ${border("rate")}`}
             />
+            {err("rate")}
           </div>
           <div>
             <label htmlFor="svc-unit" className={label}>Charged</label>
@@ -231,8 +330,24 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
                 <option key={u.value} value={u.value}>{u.label}</option>
               ))}
             </select>
+            {err("rateUnit")}
           </div>
-          {errors.rate && <p id="svc-rate-err" className="col-span-2 -mt-1 text-xs font-semibold text-red-600">{errors.rate}</p>}
+        </div>
+
+        <div className="mt-4">
+          <label htmlFor="svc-duration" className={label}>
+            Estimated duration <span className="font-normal text-muted">(optional)</span>
+          </label>
+          <input
+            id="svc-duration"
+            value={form.duration}
+            onChange={(e) => set("duration", e.target.value)}
+            placeholder="e.g. 1–2 hrs"
+            maxLength={30}
+            className={`${field} ${border("duration")}`}
+          />
+          <p className="mt-1 text-[11px] text-muted">Clients use this to pick a time slot that fits.</p>
+          {err("duration")}
         </div>
 
         <div className="mt-4">
@@ -247,12 +362,41 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
             rows={3}
             value={form.description}
             onChange={(e) => set("description", e.target.value)}
-            placeholder="What’s included, what tools you bring, areas you cover."
+            placeholder="What you do, what tools you bring, areas you cover."
             aria-invalid={Boolean(errors.description)}
             className={`${field} ${border("description")}`}
           />
-          {errors.description && <p className="mt-1 text-xs font-semibold text-red-600">{errors.description}</p>}
+          {err("description")}
         </div>
+
+        <div className="mt-4">
+          <label htmlFor="svc-includes" className={label}>
+            What's included <span className="font-normal text-muted">(optional)</span>
+          </label>
+          <input
+            id="svc-includes"
+            value={form.includes}
+            onChange={(e) => set("includes", e.target.value)}
+            placeholder="e.g. Initial assessment and minor labor within agreed scope"
+            maxLength={300}
+            className={`${field} ${border("includes")}`}
+          />
+          {err("includes")}
+        </div>
+
+        {/* Visibility */}
+        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-gray-50 p-3">
+          <input
+            type="checkbox"
+            checked={form.active}
+            onChange={(e) => set("active", e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[#ff4d00]"
+          />
+          <span className="text-sm">
+            <span className="font-semibold text-navy">Show this service to clients</span>
+            <span className="block text-xs text-muted">Turn off to hide it without deleting it.</span>
+          </span>
+        </label>
 
         {/* Preview */}
         <div className="mt-4">
@@ -271,6 +415,8 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
           </div>
         </div>
 
+        {formError && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">{formError}</p>}
+
         {/* Delete */}
         {editing && (
           <div className="mt-5 border-t border-gray-100 pt-4">
@@ -278,11 +424,16 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-3">
                 <p className="text-sm font-semibold text-red-700">Delete this service? Clients won’t be able to find it.</p>
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700">
+                  <button type="button" onClick={() => setConfirmDelete(false)} disabled={saving} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700">
                     Keep
                   </button>
-                  <button type="button" onClick={() => onDelete(service)} className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-red-700">
-                    Delete
+                  <button
+                    type="button"
+                    onClick={() => run(() => onDelete(service))}
+                    disabled={saving}
+                    className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                  >
+                    {saving ? "Deleting..." : "Delete"}
                   </button>
                 </div>
               </div>
@@ -297,37 +448,44 @@ function ServiceModal({ service, onClose, onSave, onDelete }) {
             )}
           </div>
         )}
-
-        <div className="mt-5 flex gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 transition hover:bg-gray-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-white transition hover:bg-primary-hover"
-          >
-            {editing ? "Save changes" : "Add service"}
-          </button>
-        </div>
       </form>
-    </div>
+    </ModalShell>
   );
 }
 
 /* -------------------------------- page ------------------------------- */
-export default function MyJobPost({ initialServices = null, onChange, onView }) {
+export default function MyJobPost() {
   const { isVerified } = useVerificationStatus();
 
-  const [services, setServices] = useState(initialServices ?? DEMO_SERVICES);
+  const [services, setServices] = useState([]);
+  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+
   const [modal, setModal] = useState(null); // null | "new" | service object
+  const [previewing, setPreviewing] = useState(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const load = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+      const res = await myServices.list();
+      setServices((res?.data ?? []).map(fromApi));
+      if (res?.categories?.length) setCategories(res.categories);
+    } catch (e) {
+      setLoadError(e.message || "Couldn't load your services.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isVerified) load();
+  }, [isVerified, load]);
 
   if (!isVerified) {
     return (
@@ -342,29 +500,31 @@ export default function MyJobPost({ initialServices = null, onChange, onView }) 
   const notify = (msg) => {
     setToast(msg);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 2600);
-  };
-  const commit = (next) => {
-    setServices(next);
-    onChange?.(next);
+    toastTimer.current = setTimeout(() => setToast(""), 3500);
   };
 
-  const save = (data) => {
-    if (data.id) {
-      commit(services.map((x) => (x.id === data.id ? { ...x, ...data } : x)));
-      notify("Service updated.");
+  // These throw on failure so the modal can show the server's error messages
+  const save = async (form) => {
+    const payload = toApi(form);
+    const res = form.id ? await myServices.update(form.id, payload) : await myServices.create(payload);
+    const saved = fromApi(res.data);
+
+    setServices((list) => (form.id ? list.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...list]));
+    setModal(null);
+    notify(form.id ? "Service updated." : "Service added.");
+  };
+
+  const remove = async (s) => {
+    const res = await myServices.remove(s.id);
+
+    if (res?.deactivated) {
+      setServices((list) => list.map((x) => (x.id === s.id ? { ...x, active: false } : x)));
     } else {
-      commit([{ ...data, id: Date.now(), views: 0, requests: 0 }, ...services]);
-      notify("Service added.");
+      setServices((list) => list.filter((x) => x.id !== s.id));
     }
     setModal(null);
+    notify(res?.message || "Service deleted.");
   };
-  const remove = (s) => {
-    commit(services.filter((x) => x.id !== s.id));
-    setModal(null);
-    notify("Service deleted.");
-  };
-  const view = (s) => (onView ? onView(s) : notify("The public post preview would open here."));
 
   return (
     <div className="space-y-6">
@@ -372,9 +532,11 @@ export default function MyJobPost({ initialServices = null, onChange, onView }) 
         <div>
           <h1 className="text-2xl font-bold text-navy">My Services</h1>
           <p className="mt-1 text-sm text-muted">
-            {services.length === 0
-              ? "Add the services you offer so clients can find you."
-              : `${services.length} service${services.length === 1 ? "" : "s"} posted`}
+            {loading
+              ? "Loading your services…"
+              : services.length === 0
+                ? "Add the services you offer so clients can find you."
+                : `${services.length} service${services.length === 1 ? "" : "s"} posted`}
           </p>
         </div>
         <button
@@ -386,7 +548,16 @@ export default function MyJobPost({ initialServices = null, onChange, onView }) 
         </button>
       </div>
 
-      {services.length === 0 ? (
+      {loadError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <span>{loadError}</span>
+          <button type="button" onClick={load} className="font-semibold underline">Try again</button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-muted">Loading…</div>
+      ) : services.length === 0 && !loadError ? (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
           <WrenchScrewdriverIcon className="mx-auto h-12 w-12 text-gray-300" />
           <p className="mt-3 font-bold text-navy">No services yet</p>
@@ -404,7 +575,7 @@ export default function MyJobPost({ initialServices = null, onChange, onView }) 
       ) : (
         <div className="grid gap-4">
           {services.map((s) => (
-            <ServiceCard key={s.id} service={s} onEdit={setModal} onView={view} />
+            <ServiceCard key={s.id} service={s} onEdit={setModal} onView={setPreviewing} />
           ))}
         </div>
       )}
@@ -412,15 +583,18 @@ export default function MyJobPost({ initialServices = null, onChange, onView }) 
       {modal && (
         <ServiceModal
           service={modal === "new" ? null : modal}
+          categories={categories}
           onClose={() => setModal(null)}
           onSave={save}
           onDelete={remove}
         />
       )}
 
+      {previewing && <PreviewModal service={previewing} onClose={() => setPreviewing(null)} />}
+
       <div
         role="status"
-        className={`pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-opacity ${
+        className={`pointer-events-none fixed bottom-6 left-1/2 z-90 max-w-[92vw] -translate-x-1/2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-opacity ${
           toast ? "opacity-100" : "opacity-0"
         }`}
       >

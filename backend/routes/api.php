@@ -7,12 +7,6 @@ use App\Http\Controllers\Api\Admin\VerificationReviewController;
 use App\Http\Controllers\Api\Shared\ServiceRequestController;
 use Illuminate\Support\Facades\Broadcast;
 
-// ─────────────────────────────────────────────────────────────
-// Run migrations from the browser (for hosts with no shell, e.g. Render free tier).
-// Locked: it only runs with ?key=<MIGRATE_KEY>. Set MIGRATE_KEY to a long random
-// value in .env / your host's environment, and remove this route once you have a shell.
-// Without MIGRATE_KEY the route behaves as if it does not exist.
-// ─────────────────────────────────────────────────────────────
 Route::get('/run-migrations', function (Request $request) {
     $secret = (string) env('MIGRATE_KEY');
 
@@ -81,6 +75,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // Request lifecycle, client profile & chat
             require __DIR__ . '/api/requests.php';
+
+            // Jobseeker "My Services"
+            require __DIR__ . '/api/services.php';
 
             // Uncomment these once you move your client/jobseeker specific routes out
             // require __DIR__ . '/api/client.php';
